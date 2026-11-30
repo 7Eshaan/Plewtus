@@ -225,217 +225,45 @@ body {
 }
 
 /* ------------------------------------------------------------------------
- * Hero horizon background (components/horizon-background.tsx)
- * A starfield over deep space with a glowing planet rim rising from the bottom edge.
- * --hz-* position variables are written by the component's pointer loop and
- * are only ever used in transforms, so animating never repaints anything.
+ * Hero background (components/eclipse-background.tsx), in both themes:
+ * a WebGL eclipse lit in the brand purple, in black space with stars (all
+ * drawn by the shader). The canvas's `color` is the light colour the shader
+ * draws with; the black fill shows if WebGL is unavailable. At its bottom
+ * edge the hero fades into the page surface (black in dark mode, so the fade
+ * only shows in light mode).
  * ---------------------------------------------------------------------- */
-.horizon-bg {
-  --hz-rot: 0deg;
-  --hz-glow-x: 0px;
-  --hz-shift-x: 0px;
-  --hz-shift-y: 0px;
-  --hz-horizon: clamp(110px, 21vh, 230px);
-
-  /* Colors come from the M3 scheme, so the hero follows the theme (and the
-     high-contrast scheme). The sky is the lowest surface, the planet the page
-     surface, so the hero flows into the sections below; the rim is lit by the
-     brand purple (primary-container) with a magenta (tertiary) halo.
-     Star colors are "r, g, b" lists for the canvas, matching M3 roles:
-     light = on-surface, on-surface-variant, outline, primary. */
-  --hz-sky: var(--md-sys-color-surface-container-low);
-  --hz-star-colors: 31, 25, 37 | 76, 67, 86 | 125, 115, 136 | 104, 0, 198;
-  --hz-stars-opacity: 0.4;
-  --hz-planet: var(--md-sys-color-surface);
-  --hz-planet-lit: color-mix(in srgb, var(--md-sys-color-primary-container) 7%, transparent);
-  --hz-rim-hot: var(--md-sys-color-primary-container);
-  --hz-rim: var(--md-sys-color-secondary-container);
-  --hz-rim-base: color-mix(in srgb, var(--md-sys-color-primary-container) 28%, transparent);
-  --hz-glow: color-mix(in srgb, var(--md-sys-color-primary-container) 30%, transparent);
-  --hz-halo: color-mix(in srgb, var(--md-sys-color-tertiary-container) 10%, transparent);
-  --hz-corner: color-mix(in srgb, var(--md-sys-color-primary-container) 16%, transparent);
-
+.eclipse-bg {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
+  background: #000;
 }
 
-/* Dark: black space and a black planet (the dark scheme's surface), white
-   and neutral-grey stars; purple only in the rim light and its glow. */
-.dark .horizon-bg {
-  --hz-sky: var(--md-sys-color-surface);
-  --hz-star-colors: 255, 255, 255 | 255, 255, 255 | 226, 226, 226 | 198, 198, 198;
-  --hz-stars-opacity: 1;
-  --hz-planet: var(--md-sys-color-surface);
-  --hz-planet-lit: color-mix(in srgb, var(--md-sys-color-primary-container) 12%, transparent);
-  --hz-rim-hot: var(--md-sys-color-primary-fixed);
-  --hz-rim: var(--md-sys-color-primary);
-  --hz-rim-base: color-mix(in srgb, var(--md-sys-color-primary) 50%, transparent);
-  --hz-glow: color-mix(in srgb, var(--md-sys-color-primary-container) 60%, transparent);
-  --hz-halo: color-mix(in srgb, var(--md-sys-color-primary-container) 18%, transparent);
-  --hz-corner: color-mix(in srgb, var(--md-sys-color-primary-container) 22%, transparent);
+.eclipse-bg__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--md-sys-color-primary-container);
 }
 
-/* Plain space: a flat sky, only stars on top. */
-.horizon-bg__sky {
-  position: absolute;
-  inset: 0;
-  background: var(--hz-sky);
-  transition: background-color var(--md-duration-short4) var(--ease-standard);
-}
-
-/* Star layers are oversized so parallax never shows an edge; nearer layers move more. */
-.horizon-bg__stars {
-  position: absolute;
-  inset: -48px;
-  width: calc(100% + 96px);
-  height: calc(100% + 96px);
-  opacity: var(--hz-stars-opacity);
-  will-change: transform;
-}
-
-.horizon-bg__stars--far {
-  transform: translate(calc(var(--hz-shift-x) * 0.4), calc(var(--hz-shift-y) * 0.4));
-}
-
-.horizon-bg__stars--mid {
-  transform: translate(calc(var(--hz-shift-x) * 1.2), calc(var(--hz-shift-y) * 1.2));
-  animation: horizon-twinkle 5s ease-in-out infinite alternate;
-}
-
-.horizon-bg__stars--near {
-  transform: translate(calc(var(--hz-shift-x) * 2.6), calc(var(--hz-shift-y) * 2.6));
-  animation: horizon-twinkle 3.7s ease-in-out infinite alternate-reverse;
-}
-
-.horizon-bg__planet-wrap {
-  position: absolute;
-  left: 50%;
-  top: calc(100% - var(--hz-horizon));
-  width: max(180%, 1400px);
-  aspect-ratio: 1;
-  transform: translate(calc(-50% + var(--hz-shift-x)), var(--hz-shift-y));
-  will-change: transform;
-}
-
-.horizon-bg__atmosphere,
-.horizon-bg__atmosphere-glow,
-.horizon-bg__rim,
-.horizon-bg__rim-light,
-.horizon-bg__planet,
-.horizon-bg__planet-light {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-}
-
-/* Light layers are painted once with their highlight at the top of the
-   circle, then rotated about the planet's centre (--hz-rot) so it slides
-   along the rim. Rotating is a GPU transform; nothing is repainted. */
-.horizon-bg__atmosphere,
-.horizon-bg__rim-light,
-.horizon-bg__planet-light {
-  transform: rotate(var(--hz-rot));
-  will-change: transform;
-}
-
-/* Wide haze above the rim, strongest where the light hits. The blur sits on
-   the inner element so it is baked into the layer once, not run per frame. */
-.horizon-bg__atmosphere {
-  inset: -4%;
-  border-radius: 0;
-  animation: horizon-breathe 7s ease-in-out infinite alternate;
-}
-
-.horizon-bg__atmosphere-glow {
-  border-radius: 0;
-  background: radial-gradient(ellipse 26% 10% at 50% 4%, var(--hz-glow), transparent 70%);
-  filter: blur(28px);
-}
-
-/* A copy of the planet nudged upward; only its top edge shows, as the rim. */
-.horizon-bg__rim {
-  transform: translateY(-2px);
-  background: var(--hz-rim-base);
-  box-shadow:
-    0 0 24px 2px var(--hz-glow),
-    0 0 140px 30px var(--hz-halo);
-}
-
-.horizon-bg__rim-light {
-  transform: translateY(-2px) rotate(var(--hz-rot));
-  background: radial-gradient(
-    ellipse 22% 18% at 50% 0%,
-    var(--hz-rim-hot),
-    var(--hz-rim) 35%,
-    transparent 75%
-  );
-}
-
-.horizon-bg__planet {
-  background: var(--hz-planet);
-}
-
-.horizon-bg__planet-light {
-  background: radial-gradient(ellipse 40% 12% at 50% 0%, var(--hz-planet-lit), transparent 70%);
-}
-
-/* Bloom of light spilling from below the horizon, following the highlight.
-   Moved with a transform; its blur is baked in on the inner element. */
-.horizon-bg__corner-glow {
-  position: absolute;
-  left: -35%;
-  bottom: -30%;
-  width: 70%;
-  height: 60%;
-  transform: translateX(var(--hz-glow-x));
-  will-change: transform;
-}
-
-.horizon-bg__corner-glow-fill {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(closest-side, var(--hz-corner), transparent);
-  filter: blur(40px);
-}
-
-/* The hero dissolves into the planet's surface at its bottom edge, so the
-   glow never ends on a hard line; the deep-space block below starts on the
-   same colour. Eased stops avoid a visible band. */
-.horizon-bg__fade {
+.eclipse-bg__fade {
   position: absolute;
   inset: auto 0 0;
   height: clamp(120px, 22vh, 240px);
   background: linear-gradient(
     to bottom,
     transparent,
-    color-mix(in srgb, var(--hz-planet) 40%, transparent) 45%,
-    color-mix(in srgb, var(--hz-planet) 80%, transparent) 75%,
-    var(--hz-planet)
+    color-mix(in srgb, var(--md-sys-color-surface) 40%, transparent) 45%,
+    color-mix(in srgb, var(--md-sys-color-surface) 80%, transparent) 75%,
+    var(--md-sys-color-surface)
   );
 }
 
-/* Nothing animates while the hero is scrolled out of view. */
-.horizon-bg.is-offscreen *,
+/* Nothing animates while the lower-page background is scrolled out of view. */
 .deep-space.is-offscreen * {
   animation-play-state: paused;
-}
-
-@keyframes horizon-twinkle {
-  from { opacity: calc(var(--hz-stars-opacity) * 0.55); }
-  to { opacity: var(--hz-stars-opacity); }
-}
-
-@keyframes horizon-breathe {
-  from { opacity: 0.75; }
-  to { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .horizon-bg__atmosphere,
-  .horizon-bg__stars { animation: none; }
 }
 
 /* ------------------------------------------------------------------------
@@ -446,8 +274,8 @@ body {
 .deep-space {
   --ds-p: 0;
 
-  /* Starts on the hero planet's color (the same M3 role as --hz-planet) and
-     fades into the page surface. Star colors match the hero's. */
+  /* Starts on the page surface, where the hero fades out, and fades into it
+     again below. */
   --ds-surface: var(--md-sys-color-surface);
   --ds-star-colors: 31, 25, 37 | 76, 67, 86 | 125, 115, 136;
   --ds-stars-opacity: 0.3;
