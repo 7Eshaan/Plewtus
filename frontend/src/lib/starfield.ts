@@ -91,41 +91,6 @@ function watchRedraw(root: HTMLElement, draw: () => void) {
   };
 }
 
-/**
- * Draws star layers onto viewport-sized canvases, once per size or theme
- * change. Callers move the canvases with transforms; nothing is redrawn while
- * animating.
- */
-export function useStarfield(
-  rootRef: RefObject<HTMLElement | null>,
-  canvasRefs: RefObject<(HTMLCanvasElement | null)[]>,
-  layers: readonly StarLayer[],
-  colorsVar: string,
-  seed: number,
-) {
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-
-    return watchRedraw(root, () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const colors = readColors(root, colorsVar);
-      layers.forEach((layer, i) => {
-        const canvas = canvasRefs.current[i];
-        const ctx = canvas?.getContext("2d");
-        if (!canvas || !ctx) return;
-        const w = canvas.clientWidth;
-        const h = canvas.clientHeight;
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
-        paintStars(ctx, w, h, layer, colors, seed + i * 7919);
-      });
-    });
-  }, [rootRef, canvasRefs, layers, colorsVar, seed]);
-}
-
 /** Blob URL currently shown by each tile element, released when replaced. */
 const tileUrls = new WeakMap<HTMLElement, string>();
 
