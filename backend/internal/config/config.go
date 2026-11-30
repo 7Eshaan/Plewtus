@@ -37,6 +37,18 @@ type Config struct {
 	MarginaliaAPIKey string
 	// BraveAPIKey enables Brave's official Search API (empty: scrape the HTML page).
 	BraveAPIKey string
+	// MCPHTTPEnabled serves the MCP tools over Streamable HTTP at /mcp.
+	MCPHTTPEnabled bool
+	// MCPAuthRequired rejects /mcp requests without a valid API key. It
+	// defaults to AuthRequired, so locking the API also locks /mcp.
+	MCPAuthRequired bool
+	// MCPAllowedOrigins lists browser origins allowed to call /mcp; requests
+	// without an Origin header are always allowed.
+	MCPAllowedOrigins []string
+	// MCPFreeRateLimit and MCPFreeDailyQuota limit tool calls by anonymous
+	// and free-tier callers on /mcp (pro keys use the pro tier limits).
+	MCPFreeRateLimit  int
+	MCPFreeDailyQuota int
 	// Commit is the VCS revision the binary was built from, when known.
 	Commit string
 	// Warnings describe settings that could not be used as given and were
@@ -84,10 +96,16 @@ func Load() *Config {
 		CircuitBreakerCooldown:  l.durationMs("PLEWTUS_CIRCUIT_BREAKER_COOLDOWN_MS", 30000, 1),
 		MarginaliaAPIKey:        getEnv("PLEWTUS_MARGINALIA_API_KEY", "public"),
 		BraveAPIKey:             getEnv("PLEWTUS_BRAVE_API_KEY", ""),
+		MCPHTTPEnabled:          l.bool("PLEWTUS_MCP_HTTP_ENABLED", true),
+		MCPAllowedOrigins:       getEnvAsSlice("PLEWTUS_MCP_ALLOWED_ORIGINS", nil),
+		MCPFreeRateLimit:        l.int("PLEWTUS_MCP_FREE_RATE_LIMIT", 5, 1),
+		MCPFreeDailyQuota:       l.int("PLEWTUS_MCP_FREE_DAILY_QUOTA", 50, 0),
 	}
+	cfg.MCPAuthRequired = l.bool("PLEWTUS_MCP_AUTH_REQUIRED", cfg.AuthRequired)
 	l.checkLogLevel(cfg.LogLevel)
 	l.checkTrustedProxies(cfg.TrustedProxies)
 	l.checkAPIKeys(cfg.APIKeys)
+	l.checkOrigins(cfg.MCPAllowedOrigins)
 	cfg.Warnings = l.warnings
 	return cfg
 }

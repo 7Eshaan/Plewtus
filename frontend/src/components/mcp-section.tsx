@@ -4,9 +4,30 @@ import { useState } from "react";
 import { CodePanel, type CodeLanguage } from "./ui/code-panel";
 import { SectionHeader } from "./ui/section-header";
 
-type McpClientTab = "claude" | "cursor" | "codex" | "deepseek" | "cli";
+type McpClientTab = "remote" | "claude" | "cursor" | "codex" | "deepseek" | "cli";
+
+/**
+ * The backend's public /mcp URL (Streamable HTTP). Set at build time; it is a
+ * public address, not a credential. Defaults to a local backend, like the
+ * API examples.
+ */
+const MCP_URL = process.env.NEXT_PUBLIC_PLEWTUS_MCP_URL || "http://localhost:8080/mcp";
 
 const CLIENT_SNIPPETS: Record<McpClientTab, { label: string; language: CodeLanguage; code: string }> = {
+  remote: {
+    label: "Remote URL",
+    language: "bash",
+    code: `# Nothing to install: connect to a running server by URL.
+
+# Claude Code
+claude mcp add --transport http plewtus ${MCP_URL}
+
+# Cursor: .cursor/mcp.json
+#   { "mcpServers": { "plewtus": { "url": "${MCP_URL}" } } }
+
+# Claude (web or desktop): Settings → Connectors →
+#   Add custom connector, then paste the URL above`,
+  },
   claude: {
     label: "Claude",
     language: "json",
@@ -58,7 +79,7 @@ go build -o bin/ ./cmd/...
   },
 };
 
-const TAB_ORDER: McpClientTab[] = ["claude", "cursor", "codex", "deepseek", "cli"];
+const TAB_ORDER: McpClientTab[] = ["remote", "claude", "cursor", "codex", "deepseek", "cli"];
 
 const TOOLS = [
   { name: "search", body: "Search the web and get ranked, deduplicated results." },
@@ -66,7 +87,7 @@ const TOOLS = [
 ];
 
 export function McpSection() {
-  const [activeTab, setActiveTab] = useState<McpClientTab>("claude");
+  const [activeTab, setActiveTab] = useState<McpClientTab>("remote");
   const snippet = CLIENT_SNIPPETS[activeTab];
 
   return (
@@ -77,7 +98,8 @@ export function McpSection() {
       <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
         <div className="flex flex-col gap-10">
           <SectionHeader eyebrow="MCP server" title="Give your agent the web">
-            Add Plewtus to Claude, Cursor, Codex, DeepSeek Harness or any MCP client. Your agent gets two tools.
+            Connect Claude, Cursor or any MCP client by URL, or run Plewtus locally for Codex, DeepSeek Harness and other
+            stdio clients. Your agent gets two tools.
           </SectionHeader>
 
           <ul className="flex flex-col gap-3">

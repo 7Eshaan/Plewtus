@@ -165,7 +165,13 @@ Notes on optional fields:
 
 ---
 
-### 2. `GET /health` & `GET /healthz`
+### 2. `POST /mcp`
+
+The MCP `search` and `extract` tools over MCP's Streamable HTTP transport (JSON-RPC 2.0 in the request body, `application/json` responses), for MCP clients that connect by URL. Enabled by default (`PLEWTUS_MCP_HTTP_ENABLED`); it has its own auth setting and tool-call limits. See [MCP.md](MCP.md#remote-server-streamable-http-no-install).
+
+---
+
+### 3. `GET /health` & `GET /healthz`
 
 Health check probes for monitoring systems, load balancers, and orchestrators.
 

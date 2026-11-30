@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/netip"
+	"net/url"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -156,6 +157,17 @@ func (l *loader) checkTrustedProxies(entries []string) {
 			continue
 		}
 		l.warnf("PLEWTUS_TRUSTED_PROXIES entry %q is not an IP address or CIDR; it is ignored", raw)
+	}
+}
+
+func (l *loader) checkOrigins(origins []string) {
+	for _, o := range origins {
+		if o == "*" {
+			continue
+		}
+		if u, err := url.Parse(o); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+			l.warnf("PLEWTUS_MCP_ALLOWED_ORIGINS entry %q is not an origin such as https://example.com; it never matches", o)
+		}
 	}
 }
 

@@ -1,10 +1,49 @@
 # Model Context Protocol (MCP) Guide
 
-Plewtus includes a built-in [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server. This enables AI agent environments (such as Claude Desktop, Cursor, Continue, Antigravity, and custom LLM agent harnesses) to use Plewtus's search and extraction capabilities directly over `stdio`.
+Plewtus includes a built-in [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server. This enables AI agent environments (such as Claude Desktop, Cursor, Continue, Antigravity, and custom LLM agent harnesses) to use Plewtus's search and extraction capabilities, either as a local `stdio` process or, with nothing to install, from a running Plewtus server over Streamable HTTP at `/mcp`.
 
 ---
 
-## Running the MCP Server
+## Remote Server (Streamable HTTP, no install)
+
+The HTTP server (`plewtus` / `plewtus serve`) also serves both tools at `POST /mcp`, using MCP's Streamable HTTP transport. Point any client that accepts a server URL at it:
+
+```bash
+# Claude Code
+claude mcp add --transport http plewtus https://your-plewtus-host/mcp
+
+# With an API key (when the endpoint requires one, or for pro-tier limits)
+claude mcp add --transport http plewtus https://your-plewtus-host/mcp --header "Authorization: Bearer YOUR_API_KEY"
+```
+
+```jsonc
+// Cursor (~/.cursor/mcp.json or .cursor/mcp.json)
+{
+  "mcpServers": {
+    "plewtus": {
+      "url": "https://your-plewtus-host/mcp"
+    }
+  }
+}
+```
+
+In Claude (web or desktop), add it under **Settings → Connectors → Add custom connector** with the same URL. Claude's custom connectors connect without credentials or with OAuth, so for them the endpoint must allow anonymous calls (`PLEWTUS_MCP_AUTH_REQUIRED=false`).
+
+**How it behaves**
+
+- **Protocol versions:** every MCP revision, through the official [Go SDK](https://github.com/modelcontextprotocol/go-sdk): the stateless `2026-07-28` (no handshake; `server/discover` and per-request metadata) and the handshake-era `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`. Clients pick; an unknown version gets `400` with the versions that are supported. Tested with the official Python (2.3.0, negotiates `2026-07-28`) and TypeScript (1.32.2, negotiates `2025-11-25`) client SDKs.
+- **Stateless:** every request is answered on its own; there is no `Mcp-Session-Id`, so restarts and multiple instances need nothing special. Responses are plain `application/json`, `GET` and `DELETE` return `405`, and notifications return `202 Accepted`. Requests must send `Accept: application/json, text/event-stream` (MCP clients do; add it when testing with curl). JSON-RPC batches are only accepted from `2025-03-26` and older clients, as the spec removed them afterwards.
+- **Limits:** only tool calls are charged (the handshake and `tools/list` are free). Anonymous and free-tier callers get `PLEWTUS_MCP_FREE_RATE_LIMIT` calls per minute (default 5) and `PLEWTUS_MCP_FREE_DAILY_QUOTA` per UTC day (default 50), counted separately from `/search`; pro keys get the pro tier's limits. A refused call comes back as a failed tool result that says when to retry, with the usual `X-RateLimit-*` and `Retry-After` headers. `extract` takes at most 5 URLs per call over HTTP (10 over stdio). Each tool call has the server's time budget minus 5 seconds (at least 25 s), and at most 8 run at once.
+- **Authentication:** the same keys as the REST API (`Authorization: Bearer <key>` or `X-API-Key`). An unknown key is always a `401`; a missing one is a `401` only when `PLEWTUS_MCP_AUTH_REQUIRED` is `true` (it defaults to `PLEWTUS_AUTH_REQUIRED`).
+- **Origins:** as the MCP spec requires (against DNS rebinding), requests carrying a browser `Origin` header are refused with `403` unless the origin is listed in `PLEWTUS_MCP_ALLOWED_ORIGINS`. Clients that are not browsers send no `Origin` and are unaffected. Add a browser-based client's origin there if it is refused (for example the MCP Inspector at `http://localhost:6274`).
+- **Turning it off:** `PLEWTUS_MCP_HTTP_ENABLED=false`.
+
+> [!NOTE]
+> On hosts that put idle services to sleep (such as Render's free tier), the first call after a quiet period waits for the server to start (up to about a minute). Some clients time out on that first call; retrying works.
+
+---
+
+## Running the Local MCP Server (stdio)
 
 Plewtus can be launched as an MCP stdio server in two equivalent ways:
 
@@ -21,7 +60,7 @@ Plewtus can be launched as an MCP stdio server in two equivalent ways:
 > [!NOTE]
 > All diagnostic logs in MCP mode are automatically routed to `stderr`. The `stdout` stream is strictly reserved for clean JSON-RPC 2.0 messages.
 
-**Protocol details:** the server negotiates MCP revisions `2025-06-18` (latest), `2025-03-26`, and `2024-11-05`. Tool calls run concurrently (up to 4 at a time), honor `notifications/cancelled`, and the process exits promptly on `SIGINT`/`SIGTERM` or when stdin closes. JSON-RPC batches (an array of messages on one line) are answered with one array of responses.
+**Protocol details:** the protocol is implemented by the official [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk), so the server speaks every revision from `2024-11-05` to `2026-07-28` and the client chooses. The process exits promptly on `SIGINT`/`SIGTERM` or when stdin closes.
 
 > [!IMPORTANT]
 > MCP clients launch the compiled binary, not the source. After changing or pulling code, rebuild it: `go build -o bin/plewtus-mcp ./cmd/plewtus-mcp && go build -o bin/plewtus ./cmd/plewtus` (from `backend/`).
@@ -127,7 +166,7 @@ Searches DuckDuckGo, Bing, and Yahoo, removes duplicate and off-topic results, a
 Fetches specific URLs and returns clean content, with SSRF protection and size limits. Each URL is reported separately; failures (blocked address, non-HTML content, HTTP errors) include the reason.
 
 **Parameters:**
-- `urls` (`array<string>`, **required**): HTTP/HTTPS URLs to fetch (maximum 10 per call).
+- `urls` (`array<string>`, **required**): HTTP/HTTPS URLs to fetch (maximum 10 per call over stdio, 5 over HTTP).
 - `mode` (`string`, optional): `"markdown"` (default), `"highlights"`, `"text"`, or `"metadata"`.
 - `query` (`string`, optional): Focus for `"highlights"` mode.
 - `max_chars` (`integer`, optional): Character limit per page (default 4000, maximum 20000). With `query`, longer pages are reduced to the most relevant passages; without it, to the start of the page. Works for web pages and PDFs (PDFs need `pdftotext` on the server).

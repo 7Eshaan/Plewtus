@@ -54,6 +54,18 @@ For local development, Plewtus also reads an optional `.env` file from the worki
 
 ---
 
+## MCP over HTTP (`/mcp`)
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `PLEWTUS_MCP_HTTP_ENABLED` | `boolean` | `true` | Serve the MCP `search` and `extract` tools over Streamable HTTP at `POST /mcp`, so MCP clients can connect by URL. See [MCP.md](MCP.md#remote-server-streamable-http-no-install). |
+| `PLEWTUS_MCP_AUTH_REQUIRED` | `boolean` | value of `PLEWTUS_AUTH_REQUIRED` | When `true`, `/mcp` requests without a valid API key are rejected (`401`). Set `false` to open a public demo endpoint while `/search` stays locked. |
+| `PLEWTUS_MCP_FREE_RATE_LIMIT` | `integer` | `5` | Tool calls per minute for anonymous and free-tier callers on `/mcp` (counted separately from `/search`; pro keys use `PLEWTUS_PRO_TIER_RATE_LIMIT`). |
+| `PLEWTUS_MCP_FREE_DAILY_QUOTA` | `integer` | `50` | Tool calls per UTC day for anonymous and free-tier callers on `/mcp` (0 = unlimited; pro keys use `PLEWTUS_PRO_TIER_DAILY_QUOTA`). |
+| `PLEWTUS_MCP_ALLOWED_ORIGINS` | `string` | `""` | Comma-separated browser origins (`https://example.com`) allowed to call `/mcp`; `*` allows any. Requests without an `Origin` header (non-browser MCP clients) are always allowed; others are refused with `403`. |
+
+---
+
 ## Reliability & Circuit Breaking
 
 | Variable | Type | Default | Description |

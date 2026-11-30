@@ -27,7 +27,7 @@
 - **Concurrent Search** — Fan-out queries across all providers in parallel (typically 1–2.5 s uncached, milliseconds from cache) with per-engine timeouts, circuit breakers, a cut-off for one hung engine, and graceful fallback.
 - **Consensus ranking** — Deduplicates by canonical URL, removes off-topic results (including decoy result pages some engines serve to bots), then ranks with Reciprocal Rank Fusion ($k=60$): agreement between engines decides the order, and query relevance only separates near-ties.
 - **On-The-Fly Web Extraction** — Automatically strips boilerplate, adverts, and scripts, converting target web pages into clean Markdown, Highlights, or plain text.
-- **Native Model Context Protocol (MCP)** — Seamless stdio MCP integration with ChatGPT Desktop, OpenAI Codex CLI, Claude Desktop, Cursor, and local LLM harnesses (DeepSeek Harness, Ollama).
+- **Native Model Context Protocol (MCP)** — Connect Claude, Cursor and other MCP clients to a running server by URL (Streamable HTTP at `/mcp`, nothing to install), or run it locally over stdio for ChatGPT Desktop, OpenAI Codex CLI, Claude Desktop, Cursor, and local LLM harnesses (DeepSeek Harness, Ollama).
 - **Production-Grade Reliability** — Full SSRF protection (loopback and private IP blocking), thread-safe in-memory TTL caching, token bucket rate limits, and zero external database dependencies.
 
 ---
@@ -63,7 +63,7 @@ flowchart TD
         end
     end
 
-    Agent -- "MCP (stdio JSON-RPC)" --> Router
+    Agent -- "MCP (stdio or HTTP /mcp)" --> Router
     Playground -- "REST Proxy" --> Router
     APIClient -- "POST /search" --> Router
 
@@ -124,9 +124,23 @@ The frontend authenticates to the backend with `PLEWTUS_API_KEY`, which must app
 
 ## Model Context Protocol (MCP) Integration
 
-Plewtus includes a native [Model Context Protocol](https://modelcontextprotocol.io/) stdio server, turning Plewtus into a private real-time search engine for any LLM.
+Plewtus includes a native [Model Context Protocol](https://modelcontextprotocol.io/) server, turning Plewtus into a private real-time search engine for any LLM. Use it remotely by URL, or run it locally over stdio. It is built on the official [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk), so it speaks every protocol revision (`2024-11-05` through `2026-07-28`).
 
-### Compile the MCP Binary
+### Remote: connect by URL (no install)
+
+The HTTP server also serves the MCP tools at `POST /mcp` (Streamable HTTP):
+
+```bash
+# Claude Code
+claude mcp add --transport http plewtus https://your-plewtus-host/mcp
+```
+
+- **Cursor:** add `{ "mcpServers": { "plewtus": { "url": "https://your-plewtus-host/mcp" } } }` to `.cursor/mcp.json`.
+- **Claude (web or desktop):** Settings → Connectors → Add custom connector, and paste the URL.
+
+Anonymous tool calls are rate limited (5 per minute and 50 per day per client by default); API keys work as for `/search`. If `PLEWTUS_AUTH_REQUIRED=true`, `/mcp` needs a key too unless `PLEWTUS_MCP_AUTH_REQUIRED=false`. See [backend/docs/MCP.md](backend/docs/MCP.md#remote-server-streamable-http-no-install).
+
+### Local: compile the MCP binary
 ```bash
 cd backend
 go build -o bin/plewtus-mcp ./cmd/plewtus-mcp
@@ -287,6 +301,9 @@ Plewtus is configured via environment variables:
 | `PLEWTUS_STRAGGLER_GRACE_MS` | `1500` | How long the last engine may take once the others have answered (`0` disables) |
 | `PLEWTUS_FREE_TIER_RATE_LIMIT` | `10` | Free tier requests allowed per minute |
 | `PLEWTUS_FREE_TIER_DAILY_QUOTA` | `100` | Free tier requests allowed per UTC day |
+| `PLEWTUS_MCP_HTTP_ENABLED` | `true` | Serve the MCP tools over HTTP at `POST /mcp` |
+| `PLEWTUS_MCP_AUTH_REQUIRED` | `PLEWTUS_AUTH_REQUIRED` | Require an API key on `/mcp` (set `false` for a public demo endpoint) |
+| `PLEWTUS_MCP_FREE_RATE_LIMIT` | `5` | Anonymous/free tool calls per minute on `/mcp` |
 
 The full list is in [backend/docs/CONFIGURATION.md](backend/docs/CONFIGURATION.md).
 
@@ -305,7 +322,7 @@ Plewtus/
 │   │   ├── cache/           # Thread-safe in-memory LRU cache with TTL
 │   │   ├── config/          # Environment configuration
 │   │   ├── extractor/       # SSRF-safe fetcher, HTML cleaner & Markdown converter
-│   │   ├── mcp/             # Model Context Protocol JSON-RPC 2.0 server
+│   │   ├── mcp/             # MCP tools on the official Go SDK (stdio and Streamable HTTP)
 │   │   ├── model/           # Request and response types
 │   │   ├── orchestrator/    # Concurrent provider dispatch and response assembly
 │   │   ├── pipeline/        # URL normalization, deduplication, relevance, RRF ranking

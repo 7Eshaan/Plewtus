@@ -27,6 +27,8 @@ type Server struct {
 	startTime time.Time
 	mux       *http.ServeMux
 	server    *http.Server
+	// mcpEnabled is set when WithMCP has registered /mcp.
+	mcpEnabled bool
 }
 
 // New creates and configures a new Server instance.
@@ -105,6 +107,8 @@ func (s *Server) Start() error {
 		slog.Bool("auth_required", s.cfg.AuthRequired),
 		slog.Int("free_rate_limit", s.cfg.FreeTierRateLimit),
 		slog.Int("free_daily_quota", s.cfg.FreeTierDailyQuota),
+		slog.Bool("mcp_http", s.mcpEnabled),
+		slog.Bool("mcp_auth_required", s.mcpEnabled && s.cfg.MCPAuthRequired),
 	)
 
 	err := s.server.ListenAndServe()

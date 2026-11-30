@@ -41,6 +41,9 @@ func main() {
 
 	components := app.Build(cfg, logger)
 	srv := server.New(cfg, logger, components.Orchestrator)
+	if cfg.MCPHTTPEnabled {
+		srv.WithMCP(mcp.NewForHTTP(cfg, components, logger))
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
