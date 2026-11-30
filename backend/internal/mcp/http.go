@@ -96,6 +96,13 @@ func NewHTTPHandler(srv *Server, opts HTTPOptions) http.Handler {
 		// A 2026-07-28 call stops when its HTTP request goes away; for older
 		// revisions the call timeout below bounds it.
 		PropagateRequestCancellation: true,
+		// The SDK's own DNS-rebinding guard rejects requests that arrive over
+		// a loopback connection with a non-localhost Host header. Reverse
+		// proxies (Render, nginx) deliver every request that way, so it would
+		// refuse all of them. The Origin allowlist in ServeHTTP is the guard
+		// instead: a rebinding attack runs in a browser, and browsers send
+		// Origin on every POST.
+		DisableLocalhostProtection: true,
 	})
 	return h
 }

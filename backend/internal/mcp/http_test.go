@@ -174,3 +174,31 @@ func TestHTTP_BodyLimit(t *testing.T) {
 		t.Errorf("oversized body: status %d", resp.StatusCode)
 	}
 }
+
+// Behind a reverse proxy (Render, nginx) requests reach the app over a
+// loopback connection while keeping the public Host header. The endpoint
+// must serve them; DNS-rebinding protection comes from the Origin check.
+func TestHTTP_ServesPublicHostBehindLocalProxy(t *testing.T) {
+	ts := newHTTPTest(t, HTTPOptions{})
+	for _, origin := range []string{"", "https://evil.example"} {
+		req, _ := http.NewRequest(http.MethodPost, ts.URL, strings.NewReader(legacyCall))
+		req.Host = "plewtus.onrender.com"
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		want := http.StatusOK
+		if origin != "" {
+			want = http.StatusForbidden // a browser page on another site
+		}
+		if resp.StatusCode != want {
+			t.Errorf("Host plewtus.onrender.com via loopback, Origin %q: status %d, want %d", origin, resp.StatusCode, want)
+		}
+	}
+}
