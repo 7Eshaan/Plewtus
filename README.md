@@ -27,6 +27,7 @@
 - **Concurrent Search** — Fan-out queries across all providers in parallel (typically 1–2.5 s uncached, milliseconds from cache) with per-engine timeouts, circuit breakers, a cut-off for one hung engine, and graceful fallback.
 - **Consensus ranking** — Deduplicates by canonical URL, removes off-topic results (including decoy result pages some engines serve to bots), then ranks with Reciprocal Rank Fusion ($k=60$): agreement between engines decides the order, and query relevance only separates near-ties.
 - **On-The-Fly Web Extraction** — Automatically strips boilerplate, adverts, and scripts, converting target web pages into clean Markdown, Highlights, or plain text.
+- **Whole-Page Scraping & Crawling** — Give it a URL and get the whole page as Markdown with its metadata; or crawl a site (following links and the sitemap, obeying robots.txt) as a background job, or list its URLs.
 - **Native Model Context Protocol (MCP)** — Connect Claude, Cursor and other MCP clients to a running server by URL (Streamable HTTP at `/mcp`, nothing to install), or run it locally over stdio for ChatGPT Desktop, OpenAI Codex CLI, Claude Desktop, Cursor, and local LLM harnesses (DeepSeek Harness, Ollama).
 - **Production-Grade Reliability** — Full SSRF protection (loopback and private IP blocking), thread-safe in-memory TTL caching, token bucket rate limits, and zero external database dependencies.
 
@@ -207,11 +208,14 @@ Add to `~/.dsh/profiles/<profile>/cordis.patch.yml`. New plugins must go under `
         transport: stdio
         command: "/absolute/path/to/Plewtus/backend/bin/plewtus-mcp"
 ```
-The tools appear as `mcp__plewtus__search` and `mcp__plewtus__extract`. Start a new session after editing; existing sessions keep the tool list they started with.
+The tools appear as `mcp__plewtus__search`, `mcp__plewtus__extract`, `mcp__plewtus__scrape`, `mcp__plewtus__crawl` and `mcp__plewtus__map`. Start a new session after editing; existing sessions keep the tool list they started with.
 
 ### Available MCP Tools
 - **`search`**: Multi-engine search with provider selection, freshness and domain filters, and optional extraction of the top pages (`markdown`, `highlights`, `text`, `metadata`). Returns a compact text listing by default, or full JSON with `format: "json"`.
 - **`extract`**: SSRF-safe content extraction from up to 10 URLs, with a per-URL error when a page can't be read.
+- **`scrape`**: Reads one page whole as Markdown with its metadata (the playground's Crawl tab), cut at 20,000 characters by default.
+- **`crawl`**: Reads a site or section from a start URL (following links, obeying robots.txt) and returns each page's Markdown.
+- **`map`**: Lists a site's URLs from its sitemap and start page, optionally filtered by words.
 
 See [backend/docs/MCP.md](backend/docs/MCP.md) for all parameters.
 
@@ -281,6 +285,20 @@ curl -sS http://localhost:8080/search \
 
 ---
 
+## Reading a Whole Page
+
+`POST /scrape` returns one page whole, as Markdown with its metadata: everything a reader sees except the site's header, navigation, footer and overlays.
+
+```bash
+curl -sS http://localhost:8080/scrape -H 'Content-Type: application/json' \
+  -d '{"url": "https://github.com"}'
+# {"markdown":"Skip to content\n\n# Software still starts with you\n…","metadata":{"title":"…","status_code":200,…}}
+```
+
+To read many pages of a site, `POST /crawl` follows its links (and sitemap, obeying robots.txt) as a background job you poll with `GET /crawl/{id}`, and `POST /map` lists a site's URLs without reading them. Pages that draw their content with JavaScript come back nearly empty with a `warning`: Plewtus reads HTML and does not run a browser. Details in [backend/docs/API.md](backend/docs/API.md#2-post-scrape).
+
+---
+
 ## Configuration Reference
 
 Plewtus is configured via environment variables:
@@ -304,6 +322,8 @@ Plewtus is configured via environment variables:
 | `PLEWTUS_MCP_HTTP_ENABLED` | `true` | Serve the MCP tools over HTTP at `POST /mcp` |
 | `PLEWTUS_MCP_AUTH_REQUIRED` | `PLEWTUS_AUTH_REQUIRED` | Require an API key on `/mcp` (set `false` for a public demo endpoint) |
 | `PLEWTUS_MCP_FREE_RATE_LIMIT` | `5` | Anonymous/free tool calls per minute on `/mcp` |
+| `PLEWTUS_CRAWL_ENABLED` | `true` | Serve `/scrape`, `/crawl` and `/map` and the `scrape`, `crawl` and `map` MCP tools |
+| `PLEWTUS_CRAWL_FREE_MAX_PAGES` | `25` | Most pages per crawl for anonymous/free callers (pro: `PLEWTUS_CRAWL_MAX_PAGES`, 100) |
 
 The full list is in [backend/docs/CONFIGURATION.md](backend/docs/CONFIGURATION.md).
 
@@ -321,6 +341,7 @@ Plewtus/
 │   │   ├── app/             # Wiring shared by the HTTP and MCP servers
 │   │   ├── cache/           # Thread-safe in-memory LRU cache with TTL
 │   │   ├── config/          # Environment configuration
+│   │   ├── crawler/         # Site crawling and mapping: robots.txt, sitemaps, crawl jobs
 │   │   ├── extractor/       # SSRF-safe fetcher, HTML cleaner & Markdown converter
 │   │   ├── mcp/             # MCP tools on the official Go SDK (stdio and Streamable HTTP)
 │   │   ├── model/           # Request and response types

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SearchPreview, type ActiveTab } from "@/components/search-preview";
+import { CrawlPreview } from "@/components/crawl-preview";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { buildSearchRequest } from "@/lib/build-request";
 import {
   ALL_PROVIDERS,
@@ -98,7 +100,10 @@ async function postSearch(body: unknown, signal: AbortSignal): Promise<SearchRes
   return data as SearchResponse;
 }
 
+type PlaygroundMode = "search" | "crawl";
+
 export function Playground() {
+  const [mode, setMode] = useState<PlaygroundMode>("search");
   const [query, setQuery] = useState("");
   const [providers, setProviders] = useState<ProviderName[]>(DEFAULT_PROVIDERS);
   const [extractionMode, setExtractionMode] = useState<ExtractionMode>("none");
@@ -277,28 +282,45 @@ export function Playground() {
   );
 
   return (
-    <SearchPreview
-      query={query}
-      onQueryChange={handleQueryChange}
-      onSearch={executeSearch}
-      loading={loading}
-      providers={providers}
-      onProvidersChange={setProviders}
-      extractionMode={extractionMode}
-      onExtractionModeChange={setExtractionMode}
-      advancedOptions={advancedOptions}
-      onAdvancedOptionsChange={setAdvancedOptions}
-      activeTab={activeTab}
-      onTabChange={setActiveTab}
-      response={lastPage}
-      results={results}
-      searchedQuery={snapshot?.query ?? ""}
-      stale={stale}
-      canLoadMore={canLoadMore}
-      loadingMore={loadingMore}
-      onLoadMore={loadMore}
-      error={error}
-      onSelectSuggestion={runSuggestion}
-    />
+    <div className="flex w-full flex-col items-center gap-3">
+      <SegmentedControl
+        ariaLabel="Playground mode"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: "search", label: "Search" },
+          { value: "crawl", label: "Crawl" },
+        ]}
+      />
+      {/* Both stay mounted, so switching keeps each one's results. */}
+      <div className={mode === "search" ? "contents" : "hidden"}>
+        <SearchPreview
+          query={query}
+          onQueryChange={handleQueryChange}
+          onSearch={executeSearch}
+          loading={loading}
+          providers={providers}
+          onProvidersChange={setProviders}
+          extractionMode={extractionMode}
+          onExtractionModeChange={setExtractionMode}
+          advancedOptions={advancedOptions}
+          onAdvancedOptionsChange={setAdvancedOptions}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          response={lastPage}
+          results={results}
+          searchedQuery={snapshot?.query ?? ""}
+          stale={stale}
+          canLoadMore={canLoadMore}
+          loadingMore={loadingMore}
+          onLoadMore={loadMore}
+          error={error}
+          onSelectSuggestion={runSuggestion}
+        />
+      </div>
+      <div className={mode === "crawl" ? "contents" : "hidden"}>
+        <CrawlPreview />
+      </div>
+    </div>
   );
 }

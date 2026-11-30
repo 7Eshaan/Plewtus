@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import { ChevronDown, Sparkles, FileText, User, Clock, AlignLeft } from "lucide-react";
 import { CopyButton } from "./ui/copy-button";
 import { SegmentedControl } from "./ui/segmented-control";
@@ -21,6 +21,43 @@ const KIND_LABELS: Record<ContentKind, string> = {
   markdown: "Extracted Markdown",
   highlights: "Extracted highlights",
   text: "Extracted text",
+};
+
+/** Styles for rendered Markdown, shared by the result and crawl views. */
+export const markdownComponents: Components = {
+  h1: ({ children }) => <h4 className="mb-1 mt-3 text-title-lg text-on-surface">{children}</h4>,
+  h2: ({ children }) => <h5 className="mb-1 mt-3 text-title-md text-on-surface">{children}</h5>,
+  h3: ({ children }) => <h6 className="mb-0.5 mt-2 text-title-sm text-on-surface">{children}</h6>,
+  h4: ({ children }) => <h6 className="mb-0.5 mt-2 text-title-sm text-on-surface">{children}</h6>,
+  p: ({ children }) => <p className="mb-2 text-on-surface-variant">{children}</p>,
+  ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5 text-on-surface-variant">{children}</ul>,
+  ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5 text-on-surface-variant">{children}</ol>,
+  blockquote: ({ children }) => (
+    <blockquote className="mb-2 border-l-2 border-outline pl-3 italic text-on-surface-variant">{children}</blockquote>
+  ),
+  pre: ({ children }) => (
+    <pre className="my-2 overflow-x-auto rounded-corner-sm bg-code-surface p-3 font-mono text-[12px] text-code-on-surface [&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-inherit">
+      {children}
+    </pre>
+  ),
+  code: ({ children }) => (
+    <code className="rounded-corner-xs bg-surface-container-highest px-1 py-0.5 font-mono text-[0.85em] text-on-surface">
+      {children}
+    </code>
+  ),
+  table: ({ children }) => (
+    <div className="mb-2 overflow-x-auto">
+      <table className="border-collapse text-body-sm [&_td]:border [&_td]:border-outline-variant [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-outline-variant [&_th]:px-2 [&_th]:py-1">
+        {children}
+      </table>
+    </div>
+  ),
+  img: () => null,
+  a: ({ href, children }) => (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2 hover:opacity-80">
+      {children}
+    </a>
+  ),
 };
 
 /** Expandable panel with a result's extracted page content. */
@@ -94,43 +131,7 @@ export function ContentViewer({ content, title }: ContentViewerProps) {
           {kind === "markdown" &&
             (viewMode === "rendered" ? (
               <div className="max-h-96 overflow-y-auto break-words pr-2 text-body-md text-on-surface">
-                <ReactMarkdown
-                  components={{
-                    h1: ({ children }) => <h4 className="mb-1 mt-3 text-title-lg text-on-surface">{children}</h4>,
-                    h2: ({ children }) => <h5 className="mb-1 mt-3 text-title-md text-on-surface">{children}</h5>,
-                    h3: ({ children }) => <h6 className="mb-0.5 mt-2 text-title-sm text-on-surface">{children}</h6>,
-                    h4: ({ children }) => <h6 className="mb-0.5 mt-2 text-title-sm text-on-surface">{children}</h6>,
-                    p: ({ children }) => <p className="mb-2 text-on-surface-variant">{children}</p>,
-                    ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5 text-on-surface-variant">{children}</ul>,
-                    ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5 text-on-surface-variant">{children}</ol>,
-                    blockquote: ({ children }) => (
-                      <blockquote className="mb-2 border-l-2 border-outline pl-3 italic text-on-surface-variant">{children}</blockquote>
-                    ),
-                    pre: ({ children }) => (
-                      <pre className="my-2 overflow-x-auto rounded-corner-sm bg-code-surface p-3 font-mono text-[12px] text-code-on-surface [&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-inherit">
-                        {children}
-                      </pre>
-                    ),
-                    code: ({ children }) => (
-                      <code className="rounded-corner-xs bg-surface-container-highest px-1 py-0.5 font-mono text-[0.85em] text-on-surface">
-                        {children}
-                      </code>
-                    ),
-                    table: ({ children }) => (
-                      <div className="mb-2 overflow-x-auto">
-                        <table className="border-collapse text-body-sm [&_td]:border [&_td]:border-outline-variant [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-outline-variant [&_th]:px-2 [&_th]:py-1">
-                          {children}
-                        </table>
-                      </div>
-                    ),
-                    img: () => null,
-                    a: ({ href, children }) => (
-                      <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2 hover:opacity-80">
-                        {children}
-                      </a>
-                    ),
-                  }}
-                >
+                <ReactMarkdown components={markdownComponents}>
                   {content.markdown ?? ""}
                 </ReactMarkdown>
               </div>

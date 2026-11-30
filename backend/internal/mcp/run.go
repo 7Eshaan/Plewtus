@@ -16,6 +16,13 @@ import (
 // open to anonymous callers; local stdio clients keep the full limit.
 const HTTPMaxExtractURLs = 5
 
+// Pages one crawl tool call may return: the result goes straight into the
+// agent's context, and the call must finish inside one request.
+const (
+	HTTPMaxCrawlPages  = 10
+	StdioMaxCrawlPages = 25
+)
+
 // Run starts the MCP stdio server with production wiring and returns a
 // process exit code. Logs go to stderr; stdout carries only JSON-RPC.
 func Run(cfg *config.Config) int {
@@ -23,6 +30,9 @@ func Run(cfg *config.Config) int {
 	components := app.Build(cfg, logger)
 
 	srv := newConfigured(cfg, components, logger)
+	if cfg.CrawlEnabled {
+		srv.WithCrawler(components.Crawler, min(StdioMaxCrawlPages, cfg.CrawlMaxPages))
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -37,7 +47,11 @@ func Run(cfg *config.Config) int {
 // NewForHTTP builds the MCP server behind the Streamable HTTP endpoint from
 // the same components as the HTTP search API.
 func NewForHTTP(cfg *config.Config, components *app.Components, logger *slog.Logger) *Server {
-	return newConfigured(cfg, components, logger).WithMaxExtractURLs(HTTPMaxExtractURLs)
+	srv := newConfigured(cfg, components, logger).WithMaxExtractURLs(HTTPMaxExtractURLs)
+	if cfg.CrawlEnabled {
+		srv.WithCrawler(components.Crawler, min(HTTPMaxCrawlPages, cfg.CrawlFreeMaxPages))
+	}
+	return srv
 }
 
 func newConfigured(cfg *config.Config, components *app.Components, logger *slog.Logger) *Server {

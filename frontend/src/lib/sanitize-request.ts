@@ -95,3 +95,31 @@ export function sanitizeSearchRequest(body: unknown): SanitizeResult {
 
   return { ok: true, request };
 }
+
+type ApiScrapeRequest = components["schemas"]["ScrapeRequest"];
+export type ScrapeRequest = Partial<ApiScrapeRequest> & { url: string };
+
+/** Upper bounds for pages read with the demo's server-side API key. */
+export const DEMO_SCRAPE_LIMITS = {
+  urlChars: 2048,
+  chars: 200_000,
+} as const;
+
+export type SanitizeScrapeResult = { ok: true; request: ScrapeRequest } | { ok: false; message: string };
+
+/** Rebuilds a scrape request from its URL only: Markdown, capped in length. */
+export function sanitizeScrapeRequest(body: unknown): SanitizeScrapeResult {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, message: "Request body must be a JSON object." };
+  }
+  const input = body as Record<string, unknown>;
+  const url = typeof input.url === "string" ? input.url.trim() : "";
+  if (!url) return { ok: false, message: "Field 'url' is required and must not be empty." };
+  if (url.length > DEMO_SCRAPE_LIMITS.urlChars) {
+    return { ok: false, message: `Field 'url' must be at most ${DEMO_SCRAPE_LIMITS.urlChars} characters.` };
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url) && !/^https?:\/\//i.test(url)) {
+    return { ok: false, message: "Only http:// and https:// URLs can be read." };
+  }
+  return { ok: true, request: { url, formats: ["markdown"], max_chars: DEMO_SCRAPE_LIMITS.chars } };
+}

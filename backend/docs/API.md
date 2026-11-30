@@ -165,13 +165,156 @@ Notes on optional fields:
 
 ---
 
-### 2. `POST /mcp`
+### 2. `POST /scrape`
 
-The MCP `search` and `extract` tools over MCP's Streamable HTTP transport (JSON-RPC 2.0 in the request body, `application/json` responses), for MCP clients that connect by URL. Enabled by default (`PLEWTUS_MCP_HTTP_ENABLED`); it has its own auth setting and tool-call limits. See [MCP.md](MCP.md#remote-server-streamable-http-no-install).
+Reads one page whole and returns it as Markdown with its metadata, the way a reader sees it. Unlike extraction in `/search` (which keeps the one article that answers the query), nothing is cut down to a container or a query: feature grids, cards, testimonials, link lists and data tables all stay. Only site chrome and overlays are removed: `<header>`/`<footer>` outside the article, `<nav>`, `<aside>`, scripts and styles, cookie banners and modals, short decorative `aria-hidden` elements, language menus, and footnote "jump back up" links. Logos keep their names (an SVG's `<title>`), data tables keep their captions and links, and tables used only for page layout become plain lines. Charged as one request.
+
+```bash
+curl -sS http://localhost:8080/scrape -H 'Content-Type: application/json' -d '{"url": "https://github.com"}'
+```
+
+```json
+{
+  "markdown": "Skip to content\n\n…\n\n# Software still starts with you\n\n…\n\n## Featured repositories\n\n[facebookresearch / faiss A library for efficient similarity search …](https://github.com/facebookresearch/faiss)\n…",
+  "metadata": {
+    "title": "GitHub · Change is constant. GitHub keeps you ahead. · GitHub",
+    "language": "en",
+    "favicon": "https://github.githubassets.com/favicons/favicon.png",
+    "image": "https://images.ctfassets.net/8aevphvgewt8/76epZKB2wF998m4e4bLLXn/c505f20b00ec70b88b1be5aec42c4be4/OG_image.jpg",
+    "site_name": "GitHub",
+    "source_url": "https://github.com",
+    "url": "https://github.com",
+    "status_code": 200,
+    "content_type": "text/html",
+    "depth": 0,
+    "tags": { "og:title": "…", "twitter:card": "summary_large_image" },
+    "scraped_at": "2026-11-30T15:20:11Z",
+    "total_chars": 6123
+  }
+}
+```
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | **required** | Page to read; `https://` is assumed without a scheme. |
+| `formats` | array | `["markdown"]` | Any of `markdown`, `text`, `links` (every link on the page as an absolute URL). |
+| `max_chars` | integer | `500000` | Cap on markdown and text; `truncated` is set when the page was longer. |
+
+Errors: `400` for invalid options or a URL that is not public HTTP(S); `502 scrape_failed` when the page cannot be read (the message gives the reason, e.g. `upstream server responded with status 403 Forbidden`). A page that draws its content with JavaScript returns `200` with little text and a `warning`: Plewtus reads HTML and does not run a browser. The warning appears only when the page has almost no text *and* looks like a script-driven app (it loads scripts and is large, or has an empty app mount point such as `#root` or `#__next`, or a "enable JavaScript" notice); a short static page such as example.com gets none.
 
 ---
 
-### 3. `GET /health` & `GET /healthz`
+### 3. Crawling: `POST /crawl`, `GET /crawl/{id}`, `DELETE /crawl/{id}`
+
+Reads a website, or one section of it: the crawl starts at `url`, follows links breadth first (and the site's sitemap), and reads every page it reaches the way `POST /scrape` does. It runs in the background: `POST /crawl` answers `202` with an ID at once, and you poll `GET /crawl/{id}` for progress and pages.
+
+What a crawl visits:
+
+- Only the start site (`www.` ignored), and by default only pages **under the start URL's path**: `https://go.dev/doc/` covers `/doc/…`, not `/blog/`. Set `entire_site: true` to follow links anywhere on the site, `allow_subdomains: true` to include subdomains.
+- Pages that robots.txt allows (the `*` group, or a group naming `plewtus`). A Crawl-delay is honoured up to 5 s. A start URL that robots.txt forbids fails the crawl.
+- Never private or local addresses, on any page or redirect (the same SSRF guard as extraction), and never obvious non-pages (images, archives, scripts, office files). PDFs are read.
+- Two URLs for the same page (redirects, tracking parameters, trailing slashes) count once.
+
+Pages whose content is drawn by JavaScript come back with little text and a `warning`; Plewtus does not run a browser.
+
+#### `POST /crawl` body (`CrawlRequest`)
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `url` | string | **required** | Page to start from; `https://` is assumed without a scheme. |
+| `limit` | integer | `10` | Most pages to return, failed pages included. Capped per tier: `PLEWTUS_CRAWL_FREE_MAX_PAGES` (25) for anonymous and free callers, `PLEWTUS_CRAWL_MAX_PAGES` (100) for pro keys. The response says which limit applies. |
+| `max_depth` | integer | `3` | Links away from the start page (max 10). |
+| `include_paths` / `exclude_paths` | array of regex | – | RE2 patterns matched against each URL's path and query, e.g. `["^/docs/"]`, `["/changelog/"]` (20 each). |
+| `entire_site` | boolean | `false` | Follow links outside the start path. |
+| `allow_subdomains` | boolean | `false` | Follow links to subdomains. |
+| `ignore_sitemap` | boolean | `false` | Discover pages only through links. |
+| `formats` | array | `["markdown"]` | Any of `markdown`, `text`, `links` (every link on the page as an absolute URL). |
+| `max_chars_per_page` | integer | `100000` | Cap on each page's markdown and text (max 500000). |
+
+Responses: `202` with `{"id", "status": "scraping", "url": "/crawl/{id}", "limit"}` and a `Location` header; `400` for invalid options or a non-public URL; `409 crawl_in_progress` when the caller already has a crawl running (one per API key or IP); `503 crawler_busy` with `Retry-After` when the server is running `PLEWTUS_CRAWL_MAX_JOBS` crawls; `401`/`429` as for `/search`. Starting a crawl is charged as one request.
+
+#### `GET /crawl/{id}?skip=0&limit=25`
+
+Not charged. Returns the job and a window of its pages, in the order they finished:
+
+```json
+{
+  "id": "abe83ff161742779f6f4cff786647dab",
+  "status": "completed",
+  "url": "https://go.dev/doc/",
+  "limit": 10,
+  "completed": 10,
+  "failed": 0,
+  "discovered": 98,
+  "created_at": "2026-11-30T14:48:43Z",
+  "finished_at": "2026-11-30T14:48:47Z",
+  "expires_at": "2026-11-30T15:48:47Z",
+  "data": [
+    {
+      "markdown": "# Download and install\n\nDownload and install Go quickly with the steps described here. …",
+      "metadata": {
+        "title": "Download and install - The Go Programming Language",
+        "language": "en",
+        "canonical_url": "https://go.dev/doc/install",
+        "favicon": "https://go.dev/images/favicon-gopher.png",
+        "image": "https://go.dev/doc/gopher/gopher5logo.jpg",
+        "source_url": "https://go.dev/doc/install",
+        "url": "https://go.dev/doc/install",
+        "status_code": 200,
+        "content_type": "text/html",
+        "depth": 1,
+        "tags": { "og:title": "Download and install - The Go Programming Language", "twitter:site": "@golang" },
+        "scraped_at": "2026-11-30T14:44:13Z",
+        "total_chars": 3466
+      }
+    }
+  ],
+  "next": 1
+}
+```
+
+- `status` is `scraping`, `completed`, `failed` (with `error`, e.g. robots.txt forbids the start URL) or `cancelled`. A crawl that reaches `PLEWTUS_CRAWL_TIMEOUT_SECONDS` ends `completed` with an `error` saying so.
+- `next` is the `skip` for the next window when more pages are already available; `limit` takes at most 100.
+- A failed page has `error` (and `metadata.status_code` for HTTP errors) instead of content; `truncated` marks a page cut to `max_chars_per_page`; `warning` marks a page with almost no text in its HTML.
+- Results are kept in memory for `PLEWTUS_CRAWL_JOB_TTL_SECONDS` (one hour) after the crawl ends, and are lost when the server restarts.
+
+#### `DELETE /crawl/{id}`
+
+Cancels a running crawl; the pages already finished stay retrievable. Returns the job's status.
+
+---
+
+### 4. `POST /map`
+
+Lists a site's URLs without reading them: the sitemaps (robots.txt `Sitemap:` lines, else `/sitemap.xml`, gzipped or not, following sitemap indexes) plus the links on the start page, keeping same-site URLs that robots.txt allows. Charged as one request.
+
+```bash
+curl -sS http://localhost:8080/map -H 'Content-Type: application/json' \
+  -d '{"url": "https://nextjs.org", "search": "routing", "limit": 5}'
+```
+
+```json
+{
+  "url": "https://nextjs.org",
+  "links": [
+    "https://nextjs.org/docs/pages/building-your-application/routing/api-routes",
+    "https://nextjs.org/docs/pages/building-your-application/routing/dynamic-routes"
+  ],
+  "took_ms": 472
+}
+```
+
+Fields: `url` (required), `search` (keep URLs containing one of its words, best matches first), `limit` (default 100, max 5000), `allow_subdomains`, `ignore_sitemap`. A site without a sitemap only yields its start page's links.
+
+---
+
+### 5. `POST /mcp`
+
+The MCP tools (`search`, `extract`, `scrape`, `crawl`, `map`) over MCP's Streamable HTTP transport (JSON-RPC 2.0 in the request body, `application/json` responses), for MCP clients that connect by URL. Enabled by default (`PLEWTUS_MCP_HTTP_ENABLED`); it has its own auth setting and tool-call limits. See [MCP.md](MCP.md#remote-server-streamable-http-no-install).
+
+---
+
+### 6. `GET /health` & `GET /healthz`
 
 Health check probes for monitoring systems, load balancers, and orchestrators.
 

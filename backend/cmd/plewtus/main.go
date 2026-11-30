@@ -12,6 +12,7 @@ import (
 
 	"plewtus/internal/app"
 	"plewtus/internal/config"
+	"plewtus/internal/crawler"
 	"plewtus/internal/mcp"
 	"plewtus/internal/server"
 )
@@ -41,6 +42,14 @@ func main() {
 
 	components := app.Build(cfg, logger)
 	srv := server.New(cfg, logger, components.Orchestrator)
+	if cfg.CrawlEnabled {
+		srv.WithCrawler(components.Crawler, crawler.NewJobs(components.Crawler, crawler.JobOptions{
+			MaxRunning: cfg.CrawlMaxJobs,
+			Timeout:    cfg.CrawlTimeout,
+			TTL:        cfg.CrawlJobTTL,
+			Logger:     logger,
+		}))
+	}
 	if cfg.MCPHTTPEnabled {
 		srv.WithMCP(mcp.NewForHTTP(cfg, components, logger))
 	}

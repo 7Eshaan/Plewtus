@@ -25,6 +25,11 @@ func TestOpenAPISpecification_ValidJSON(t *testing.T) {
 	if paths["/search"] == nil {
 		t.Fatal("expected /search path defined in OpenAPI spec")
 	}
+	for _, path := range []string{"/crawl", "/crawl/{id}", "/map"} {
+		if paths[path] == nil {
+			t.Fatalf("expected %s path defined in OpenAPI spec", path)
+		}
+	}
 	if paths["/health"] == nil {
 		t.Fatal("expected /health path defined in OpenAPI spec")
 	}

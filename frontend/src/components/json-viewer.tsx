@@ -26,7 +26,7 @@ const SYNTAX = {
   null: "text-rose-300",
 } as const;
 
-function highlightJson(json: string): string {
+export function highlightJson(json: string): string {
   const escaped = json.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
   return escaped.replace(

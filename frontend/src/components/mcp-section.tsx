@@ -84,6 +84,9 @@ const TAB_ORDER: McpClientTab[] = ["remote", "claude", "cursor", "codex", "deeps
 const TOOLS = [
   { name: "search", body: "Search the web and get ranked, deduplicated results." },
   { name: "extract", body: "Read any page or PDF as clean Markdown." },
+  { name: "scrape", body: "Read one whole page as Markdown, nothing left out." },
+  { name: "crawl", body: "Read a whole site or section, following its links." },
+  { name: "map", body: "List a site's pages from its sitemap and links." },
 ];
 
 export function McpSection() {
@@ -99,7 +102,7 @@ export function McpSection() {
         <div className="flex flex-col gap-10">
           <SectionHeader eyebrow="MCP server" title="Give your agent the web">
             Connect Claude, Cursor or any MCP client by URL, or run Plewtus locally for Codex, DeepSeek Harness and other
-            stdio clients. Your agent gets two tools.
+            stdio clients. Your agent gets five tools.
           </SectionHeader>
 
           <ul className="flex flex-col gap-3">

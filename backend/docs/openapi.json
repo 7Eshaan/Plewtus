@@ -194,6 +194,472 @@
         }
       }
     },
+    "/scrape": {
+      "post": {
+        "summary": "Read one page whole",
+        "description": "Fetches one URL and returns all of its content as Markdown (or text), plus its metadata and, on request, its links. Unlike extraction in /search, the page is not reduced to one article or to a query: everything a reader sees is kept except the site's header, navigation, footer, cookie banners and overlays. Pages that draw their content with JavaScript come back with little text and a `warning`. Charged as one request.",
+        "operationId": "scrapePage",
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          },
+          {}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScrapeRequest"
+              },
+              "examples": {
+                "page": {
+                  "summary": "A page as Markdown",
+                  "value": {
+                    "url": "https://github.com"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScrapedPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON, invalid options, or a URL that is not public HTTP(S).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key when auth is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit or daily quota exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The page could not be read (`scrape_failed`): HTTP error, timeout, unsupported content.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/crawl": {
+      "post": {
+        "summary": "Start a crawl",
+        "description": "Starts crawling a website in the background and returns its ID at once (202). The crawl begins at `url`, follows links breadth first (plus the site's sitemap), stays on the site and under the start URL's path unless `entire_site` is set, obeys robots.txt, and scrapes every page it reaches into Markdown (or text) with metadata. Poll `GET /crawl/{id}` for progress and pages. Charged as one request. The page limit is capped per tier (PLEWTUS_CRAWL_FREE_MAX_PAGES for anonymous and free callers, PLEWTUS_CRAWL_MAX_PAGES for pro keys). Pages whose content is drawn by JavaScript come back with little text and a `warning`.",
+        "operationId": "startCrawl",
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          },
+          {}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrawlRequest"
+              },
+              "examples": {
+                "docs": {
+                  "summary": "Crawl a docs section",
+                  "value": {
+                    "url": "https://go.dev/doc/",
+                    "limit": 10
+                  }
+                },
+                "site": {
+                  "summary": "Whole site, two levels deep, skipping the blog",
+                  "value": {
+                    "url": "https://example.com",
+                    "limit": 25,
+                    "max_depth": 2,
+                    "entire_site": true,
+                    "exclude_paths": [
+                      "^/blog/"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Crawl started.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Maximum requests allowed per minute in active tier."
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Remaining requests in current rate limit window."
+              },
+              "X-RateLimit-Reset": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until rate limit bucket refills."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Path to poll, /crawl/{id}."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrawlStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON, invalid options, or a URL that is not public HTTP(S).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key when auth is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This caller already has a crawl running (`crawl_in_progress`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit or daily quota exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server is running its maximum number of crawls (`crawler_busy`); retry after Retry-After seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/crawl/{id}": {
+      "get": {
+        "summary": "Crawl progress and pages",
+        "description": "Returns the crawl's status and a window of its pages in the order they finished. Use `skip` and `limit` to page through results; `next` is the `skip` for the following window. Not charged against rate limits. Finished crawls are kept for PLEWTUS_CRAWL_JOB_TTL_SECONDS (default one hour) and are lost when the server restarts.",
+        "operationId": "getCrawl",
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Crawl ID returned by POST /crawl."
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "Pages to skip."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "default": 25
+            },
+            "description": "Most pages to return."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Crawl status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrawlStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key when auth is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired crawl.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Cancel a crawl",
+        "description": "Stops a running crawl. Pages already finished stay retrievable.",
+        "operationId": "cancelCrawl",
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Crawl ID returned by POST /crawl."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Crawl status after cancelling.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrawlStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key when auth is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired crawl.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/map": {
+      "post": {
+        "summary": "List a site's URLs",
+        "description": "Lists the URLs of a website from its sitemaps (robots.txt Sitemap lines or /sitemap.xml) and the links on its start page, without reading the pages. Keeps same-site URLs that robots.txt allows. Charged as one request.",
+        "operationId": "mapSite",
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          },
+          {}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapRequest"
+              },
+              "examples": {
+                "search": {
+                  "summary": "Routing pages of a docs site",
+                  "value": {
+                    "url": "https://nextjs.org",
+                    "search": "routing",
+                    "limit": 20
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "URLs found.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Maximum requests allowed per minute in active tier."
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Remaining requests in current rate limit window."
+              },
+              "X-RateLimit-Reset": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until rate limit bucket refills."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON, invalid options, or a URL that is not public HTTP(S).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key when auth is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit or daily quota exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The site could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health check",
@@ -762,6 +1228,403 @@
             "type": "integer",
             "description": "HTTP status code.",
             "example": 429
+          }
+        }
+      },
+      "CrawlRequest": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Page to start from; https:// is assumed without a scheme.",
+            "example": "https://go.dev/doc/"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most pages to return, failed pages included. Capped per tier.",
+            "minimum": 1,
+            "default": 10
+          },
+          "max_depth": {
+            "type": "integer",
+            "description": "How many links away from the start page to go.",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 3
+          },
+          "include_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "description": "Regular expressions (RE2) matched against each URL's path and query; only matching URLs are followed."
+          },
+          "exclude_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "description": "Regular expressions (RE2); matching URLs are skipped."
+          },
+          "entire_site": {
+            "type": "boolean",
+            "description": "Follow links anywhere on the site, not only under the start URL's path."
+          },
+          "allow_subdomains": {
+            "type": "boolean",
+            "description": "Also follow links to subdomains of the start host."
+          },
+          "ignore_sitemap": {
+            "type": "boolean",
+            "description": "Discover pages only by following links."
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "markdown",
+                "text",
+                "links"
+              ]
+            },
+            "default": [
+              "markdown"
+            ],
+            "description": "What each page returns besides metadata."
+          },
+          "max_chars_per_page": {
+            "type": "integer",
+            "description": "Character cap for each page's markdown and text.",
+            "minimum": 1,
+            "maximum": 500000,
+            "default": 100000
+          }
+        }
+      },
+      "CrawlStarted": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "url",
+          "limit"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Crawl ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `scraping`.",
+            "enum": [
+              "scraping"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "Path to poll, /crawl/{id}."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page limit the crawl runs with, after the tier cap."
+          }
+        }
+      },
+      "CrawlStatus": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "url",
+          "limit",
+          "completed",
+          "failed",
+          "discovered",
+          "created_at",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Crawl ID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Job state.",
+            "enum": [
+              "scraping",
+              "completed",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "Normalized start URL."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page limit."
+          },
+          "completed": {
+            "type": "integer",
+            "description": "Pages finished, failed ones included."
+          },
+          "failed": {
+            "type": "integer",
+            "description": "Finished pages that returned an error."
+          },
+          "discovered": {
+            "type": "integer",
+            "description": "In-scope URLs found so far."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "Start time.",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "description": "End time.",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "When the results are deleted.",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string",
+            "description": "Why the crawl failed or stopped early (robots.txt, time limit)."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScrapedPage"
+            },
+            "description": "Pages [skip, skip+len) in the order they finished."
+          },
+          "next": {
+            "type": "integer",
+            "description": "`skip` for the next window when more pages are available."
+          }
+        }
+      },
+      "ScrapedPage": {
+        "type": "object",
+        "required": [
+          "metadata"
+        ],
+        "properties": {
+          "markdown": {
+            "type": "string",
+            "description": "Main content as Markdown (when requested)."
+          },
+          "text": {
+            "type": "string",
+            "description": "Main content as plain text (when requested)."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every link on the page as an absolute URL (when requested)."
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Markdown or text was cut to max_chars_per_page."
+          },
+          "warning": {
+            "type": "string",
+            "description": "Content is probably incomplete, e.g. the page draws its content with JavaScript."
+          },
+          "error": {
+            "type": "string",
+            "description": "Why the page has no content (HTTP error, timeout, unsupported type)."
+          }
+        }
+      },
+      "PageMeta": {
+        "type": "object",
+        "required": [
+          "source_url",
+          "depth"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Page title."
+          },
+          "description": {
+            "type": "string",
+            "description": "Meta description."
+          },
+          "author": {
+            "type": "string",
+            "description": "Author."
+          },
+          "published_date": {
+            "type": "string",
+            "description": "Publication date (YYYY-MM-DD)."
+          },
+          "language": {
+            "type": "string",
+            "description": "The <html lang> attribute."
+          },
+          "canonical_url": {
+            "type": "string",
+            "description": "rel=canonical link."
+          },
+          "favicon": {
+            "type": "string",
+            "description": "Declared favicon."
+          },
+          "image": {
+            "type": "string",
+            "description": "og:image or twitter:image."
+          },
+          "site_name": {
+            "type": "string",
+            "description": "og:site_name."
+          },
+          "source_url": {
+            "type": "string",
+            "description": "URL that was requested."
+          },
+          "url": {
+            "type": "string",
+            "description": "Final URL after redirects."
+          },
+          "status_code": {
+            "type": "integer",
+            "description": "HTTP status code."
+          },
+          "content_type": {
+            "type": "string",
+            "description": "Response content type."
+          },
+          "depth": {
+            "type": "integer",
+            "description": "Links away from the crawl's start page."
+          },
+          "tags": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The page's <meta> tags by name or property."
+          },
+          "scraped_at": {
+            "type": "string",
+            "description": "When the page was fetched.",
+            "format": "date-time"
+          },
+          "total_chars": {
+            "type": "integer",
+            "description": "Length of the whole page body in characters."
+          }
+        }
+      },
+      "MapRequest": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Site or page to map; https:// is assumed.",
+            "example": "https://nextjs.org"
+          },
+          "search": {
+            "type": "string",
+            "description": "Keep only URLs containing one of these words, best matches first.",
+            "maxLength": 200
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most URLs to return.",
+            "minimum": 1,
+            "maximum": 5000,
+            "default": 100
+          },
+          "allow_subdomains": {
+            "type": "boolean",
+            "description": "Also list subdomain pages."
+          },
+          "ignore_sitemap": {
+            "type": "boolean",
+            "description": "Use only the start page's links."
+          }
+        }
+      },
+      "MapResponse": {
+        "type": "object",
+        "required": [
+          "url",
+          "links",
+          "took_ms"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Requested URL."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "took_ms": {
+            "type": "integer",
+            "description": "Time taken in milliseconds."
+          }
+        }
+      },
+      "ScrapeRequest": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Page to read; https:// is assumed without a scheme.",
+            "example": "https://github.com"
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "markdown",
+                "text",
+                "links"
+              ]
+            },
+            "default": [
+              "markdown"
+            ],
+            "description": "What the page returns besides metadata."
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500000,
+            "default": 500000,
+            "description": "Character cap for markdown and text."
           }
         }
       }

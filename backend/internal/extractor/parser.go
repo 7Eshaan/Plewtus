@@ -16,7 +16,21 @@ type PageMetadata struct {
 	Description   string
 	Author        string
 	PublishedDate string
+	// Language is the <html lang> attribute.
+	Language string
+	// Canonical and Favicon are hrefs from <link rel=...>, as written.
+	Canonical string
+	Favicon   string
+	// Tags holds <meta> tags by name or property, first value wins.
+	Tags map[string]string
 }
+
+// Bounds on what a page's metadata may hold.
+const (
+	maxMetaTags     = 100
+	maxMetaValueLen = 2000
+	maxPageLinks    = 2000
+)
 
 // ParsedPage represents the processed webpage ready for text/markdown conversion.
 type ParsedPage struct {
@@ -24,6 +38,9 @@ type ParsedPage struct {
 	MainNode *html.Node
 	// BaseHref is the document's <base href>, if any, used to resolve links.
 	BaseHref string
+	// Links are the hrefs of every <a> on the page (navigation included), as
+	// written; resolve them against ResolveBase.
+	Links []string
 }
 
 // Disallowed tags that provide no semantic value to AI agents
@@ -97,6 +114,7 @@ func ParseHTML(htmlBytes []byte) (*ParsedPage, error) {
 
 	meta := extractMetadata(doc)
 	baseHref := findBaseHref(doc)
+	links := collectLinks(doc)
 
 	// Drop blocks that are mostly links (menus, language lists, link farms)
 	// before choosing the content container, so chrome does not win.
@@ -120,6 +138,7 @@ func ParseHTML(htmlBytes []byte) (*ParsedPage, error) {
 		Metadata: meta,
 		MainNode: mainNode,
 		BaseHref: baseHref,
+		Links:    links,
 	}, nil
 }
 
@@ -136,6 +155,30 @@ func (p *ParsedPage) ResolveBase(pageURL string) *url.URL {
 		}
 	}
 	return page
+}
+
+// collectLinks returns the href of every <a> in the document, in order and
+// without duplicates.
+func collectLinks(doc *html.Node) []string {
+	var links []string
+	seen := map[string]bool{}
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if len(links) >= maxPageLinks {
+			return
+		}
+		if n.Type == html.ElementNode && n.DataAtom == atom.A {
+			if href := strings.TrimSpace(getAttr(n, "href")); href != "" && !seen[href] {
+				seen[href] = true
+				links = append(links, href)
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	return links
 }
 
 func findBaseHref(doc *html.Node) string {
@@ -166,6 +209,22 @@ func extractMetadata(doc *html.Node) PageMetadata {
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode {
 			switch n.DataAtom {
+			case atom.Html:
+				if meta.Language == "" {
+					meta.Language = strings.TrimSpace(getAttr(n, "lang"))
+				}
+			case atom.Link:
+				rels := strings.Fields(strings.ToLower(getAttr(n, "rel")))
+				href := strings.TrimSpace(getAttr(n, "href"))
+				for _, rel := range rels {
+					switch {
+					case href == "":
+					case rel == "canonical" && meta.Canonical == "":
+						meta.Canonical = href
+					case rel == "icon" && meta.Favicon == "":
+						meta.Favicon = href
+					}
+				}
 			case atom.Title:
 				if titleTagText == "" {
 					titleTagText = extractNodeText(n)
@@ -174,6 +233,20 @@ func extractMetadata(doc *html.Node) PageMetadata {
 				name := strings.ToLower(getAttr(n, "name"))
 				property := strings.ToLower(getAttr(n, "property"))
 				content := strings.TrimSpace(getAttr(n, "content"))
+
+				if key := property; content != "" {
+					if key == "" {
+						key = name
+					}
+					if key != "" && len(meta.Tags) < maxMetaTags {
+						if meta.Tags == nil {
+							meta.Tags = map[string]string{}
+						}
+						if _, dup := meta.Tags[key]; !dup {
+							meta.Tags[key] = capRunes(content, maxMetaValueLen)
+						}
+					}
+				}
 
 				if content != "" {
 					// Title

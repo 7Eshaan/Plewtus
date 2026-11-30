@@ -58,11 +58,25 @@ For local development, Plewtus also reads an optional `.env` file from the worki
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `PLEWTUS_MCP_HTTP_ENABLED` | `boolean` | `true` | Serve the MCP `search` and `extract` tools over Streamable HTTP at `POST /mcp`, so MCP clients can connect by URL. See [MCP.md](MCP.md#remote-server-streamable-http-no-install). |
+| `PLEWTUS_MCP_HTTP_ENABLED` | `boolean` | `true` | Serve the MCP tools over Streamable HTTP at `POST /mcp`, so MCP clients can connect by URL. See [MCP.md](MCP.md#remote-server-streamable-http-no-install). |
 | `PLEWTUS_MCP_AUTH_REQUIRED` | `boolean` | value of `PLEWTUS_AUTH_REQUIRED` | When `true`, `/mcp` requests without a valid API key are rejected (`401`). Set `false` to open a public demo endpoint while `/search` stays locked. |
 | `PLEWTUS_MCP_FREE_RATE_LIMIT` | `integer` | `5` | Tool calls per minute for anonymous and free-tier callers on `/mcp` (counted separately from `/search`; pro keys use `PLEWTUS_PRO_TIER_RATE_LIMIT`). |
 | `PLEWTUS_MCP_FREE_DAILY_QUOTA` | `integer` | `50` | Tool calls per UTC day for anonymous and free-tier callers on `/mcp` (0 = unlimited; pro keys use `PLEWTUS_PRO_TIER_DAILY_QUOTA`). |
 | `PLEWTUS_MCP_ALLOWED_ORIGINS` | `string` | `""` | Comma-separated browser origins (`https://example.com`) allowed to call `/mcp`; `*` allows any. Requests without an `Origin` header (non-browser MCP clients) are always allowed; others are refused with `403`. |
+
+---
+
+## Scraping & Crawling (`/scrape`, `/crawl`, `/map`)
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `PLEWTUS_CRAWL_ENABLED` | `boolean` | `true` | Serve `POST /scrape`, `POST /crawl`, `GET`/`DELETE /crawl/{id}` and `POST /map`, and add the `scrape`, `crawl` and `map` MCP tools. See [API.md](API.md#3-crawling-post-crawl-get-crawlid-delete-crawlid). |
+| `PLEWTUS_CRAWL_MAX_PAGES` | `integer` | `100` | Most pages one crawl may return for pro API keys. |
+| `PLEWTUS_CRAWL_FREE_MAX_PAGES` | `integer` | `25` | Most pages one crawl may return for anonymous and free-tier callers (and one HTTP MCP `crawl` call, at most 10). |
+| `PLEWTUS_CRAWL_MAX_JOBS` | `integer` | `2` | Crawls running at once on this server; more get `503 crawler_busy`. Each caller (API key or IP) may also run only one at a time. |
+| `PLEWTUS_CRAWL_CONCURRENCY` | `integer` | `2` | Pages one crawl fetches at once (robots.txt `Crawl-delay` is honoured up to 5 s). |
+| `PLEWTUS_CRAWL_TIMEOUT_SECONDS` | `integer` | `600` | Longest a crawl may run; it then ends with the pages finished so far. |
+| `PLEWTUS_CRAWL_JOB_TTL_SECONDS` | `integer` | `3600` | How long a finished crawl's results stay retrievable. Results live in memory and are lost on restart. |
 
 ---
 

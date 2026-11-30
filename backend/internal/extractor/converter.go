@@ -18,8 +18,19 @@ import (
 // ToMarkdownWithBase converts HTML to Markdown, resolving relative link and
 // image URLs against base so they remain usable outside the source page.
 func ToMarkdownWithBase(n *html.Node, maxChars int, base *url.URL) string {
+	return toMarkdown(n, maxChars, &markdownState{base: base})
+}
+
+// ToMarkdownFullPage converts a whole page body: layout containers (div,
+// section, ...) start new lines, so side-by-side cards and buttons do not run
+// together, and images without alt text are kept.
+func ToMarkdownFullPage(n *html.Node, maxChars int, base *url.URL) string {
+	return toMarkdown(n, maxChars, &markdownState{base: base, fullPage: true})
+}
+
+func toMarkdown(n *html.Node, maxChars int, state *markdownState) string {
 	var buf strings.Builder
-	renderMarkdownNode(n, &buf, &markdownState{base: base})
+	renderMarkdownNode(n, &buf, state)
 
 	raw := buf.String()
 	cleaned := cleanMarkdownOutput(raw)
@@ -196,6 +207,9 @@ type markdownState struct {
 	isOrdered   bool
 	inCodeBlock bool
 	base        *url.URL
+	// fullPage renders layout containers as line breaks and keeps images
+	// without alt text (see ToMarkdownFullPage).
+	fullPage bool
 }
 
 // resolveURL makes href absolute against the page base. It returns "" for
@@ -214,6 +228,15 @@ func (s *markdownState) resolveURL(href string) string {
 		return href
 	}
 	return s.base.ResolveReference(ref).String()
+}
+
+// separateFromLink adds a space in full-page output when a link or image
+// directly follows another, so side-by-side buttons ("Learn more", "See
+// plans") do not read as one run of Markdown.
+func (s *markdownState) separateFromLink(buf *strings.Builder) {
+	if s.fullPage && strings.HasSuffix(buf.String(), ")") {
+		buf.WriteString(" ")
+	}
 }
 
 // renderInline renders a node's children to a single trimmed line.
@@ -240,7 +263,7 @@ func renderMarkdownNode(n *html.Node, buf *strings.Builder, state *markdownState
 	case html.ElementNode:
 		switch n.DataAtom {
 		case atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
-			level := map[atom.Atom]int{atom.H1: 1, atom.H2: 2, atom.H3: 3}[n.DataAtom]
+			level := map[atom.Atom]int{atom.H1: 1, atom.H2: 2, atom.H3: 3, atom.H4: 4, atom.H5: 5, atom.H6: 6}[n.DataAtom]
 			if level == 0 {
 				level = 4
 			}
@@ -309,7 +332,8 @@ func renderMarkdownNode(n *html.Node, buf *strings.Builder, state *markdownState
 		case atom.Img:
 			alt := strings.TrimSpace(getAttr(n, "alt"))
 			src := state.resolveURL(getAttr(n, "src"))
-			if alt != "" && src != "" {
+			if src != "" && (alt != "" || state.fullPage) {
+				state.separateFromLink(buf)
 				buf.WriteString(fmt.Sprintf("![%s](%s)", alt, src))
 			}
 			return
@@ -345,16 +369,21 @@ func renderMarkdownNode(n *html.Node, buf *strings.Builder, state *markdownState
 			return
 		case atom.A:
 			text := renderInline(n, state)
-			if text == "" {
+			if text == "" || (state.fullPage && isBacklink(n, text)) {
 				return
 			}
 			if href := state.resolveURL(getAttr(n, "href")); href != "" && !state.inCodeBlock {
+				state.separateFromLink(buf)
 				buf.WriteString(fmt.Sprintf("[%s](%s)", text, href))
 			} else {
 				buf.WriteString(text)
 			}
 			return
 		case atom.Table:
+			if state.fullPage && !state.inCodeBlock {
+				renderFullPageTable(n, buf, state)
+				return
+			}
 			buf.WriteString("\n\n")
 			renderTable(n, buf)
 			buf.WriteString("\n\n")
@@ -362,7 +391,24 @@ func renderMarkdownNode(n *html.Node, buf *strings.Builder, state *markdownState
 		}
 	}
 
+	if state.fullPage && !state.inCodeBlock && isLayoutContainer(n.DataAtom) {
+		buf.WriteString("\n")
+		renderChildren(n, buf, state)
+		buf.WriteString("\n")
+		return
+	}
 	renderChildren(n, buf, state)
+}
+
+// isLayoutContainer reports block-level layout elements that the default
+// conversion treats as inline (div, section, ...).
+func isLayoutContainer(a atom.Atom) bool {
+	switch a {
+	case atom.Div, atom.Section, atom.Article, atom.Main, atom.Header, atom.Footer, atom.Form, atom.Figure,
+		atom.Figcaption, atom.Details, atom.Summary, atom.Dl, atom.Dt, atom.Dd, atom.Address, atom.Fieldset:
+		return true
+	}
+	return false
 }
 
 func renderChildren(n *html.Node, buf *strings.Builder, state *markdownState) {
@@ -508,7 +554,8 @@ func cleanMarkdownOutput(s string) string {
 		}
 		if trimmed == "" {
 			consecutiveBlank++
-			if consecutiveBlank <= 2 {
+			// One blank line separates blocks; code keeps its own spacing.
+			if consecutiveBlank <= 1 || inFence {
 				cleaned = append(cleaned, "")
 			}
 		} else {

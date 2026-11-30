@@ -27,6 +27,16 @@ const maxExtractURLs = 10
 // instructions is sent to clients when they connect.
 const instructions = "Use `search` to find web pages across DuckDuckGo, Bing, and Yahoo (plus Marginalia, Brave and Qwant on request) with optional page content, and `extract` to read specific URLs."
 
+// crawlInstructions is added when the scrape, crawl and map tools are available.
+const crawlInstructions = " Use `scrape` to read one whole page as Markdown (everything on it, not just the passages that match a query), `map` to list a site's URLs, and `crawl` to read a whole site or section (it follows links from a start page)."
+
+// SiteCrawler maps and crawls websites.
+type SiteCrawler interface {
+	Scrape(ctx context.Context, targetURL string, opts extractor.ScrapeOptions) (*model.ScrapedPage, error)
+	Crawl(ctx context.Context, req *model.CrawlRequest, emit func(model.ScrapedPage), discovered func(int)) error
+	Map(ctx context.Context, req *model.MapRequest) ([]string, error)
+}
+
 // Searcher executes search requests.
 type Searcher interface {
 	Search(ctx context.Context, req *model.SearchRequest) (*model.SearchResponse, error)
@@ -44,6 +54,10 @@ type Server struct {
 	maxExtractURLs   int
 	version          string
 	logger           *slog.Logger
+	// crawler serves the crawl and map tools when set; maxCrawlPages caps
+	// one crawl call.
+	crawler       SiteCrawler
+	maxCrawlPages int
 
 	buildOnce sync.Once
 	sdk       *sdk.Server
@@ -99,6 +113,17 @@ func (s *Server) WithMaxExtractURLs(n int) *Server {
 	return s
 }
 
+// WithCrawler adds the scrape, crawl and map tools; one crawl call returns at most
+// maxPages pages.
+func (s *Server) WithCrawler(c SiteCrawler, maxPages int) *Server {
+	s.crawler = c
+	s.maxCrawlPages = maxPages
+	if s.maxCrawlPages <= 0 {
+		s.maxCrawlPages = 10
+	}
+	return s
+}
+
 // WithProviderNames sets the provider names advertised in the search tool schema.
 func (s *Server) WithProviderNames(names []string) *Server {
 	if len(names) > 0 {
@@ -116,7 +141,7 @@ func (s *Server) SDK() *sdk.Server {
 			Title:   "Plewtus Metasearch",
 			Version: s.version,
 		}, &sdk.ServerOptions{
-			Instructions: instructions,
+			Instructions: s.instructions(),
 			// Tools only: no logging capability, and the tool list never
 			// changes while the server runs.
 			Capabilities: &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
@@ -127,6 +152,13 @@ func (s *Server) SDK() *sdk.Server {
 		s.sdk = srv
 	})
 	return s.sdk
+}
+
+func (s *Server) instructions() string {
+	if s.crawler != nil {
+		return instructions + crawlInstructions
+	}
+	return instructions
 }
 
 // Serve runs the server over stdio-style streams until the input ends or ctx
@@ -181,7 +213,13 @@ func toolText(text string) *sdk.CallToolResult {
 
 // toolDefinitions returns both tools with their handlers.
 func (s *Server) toolDefinitions() []toolDef {
-	run := map[string]toolRunner{"search": s.executeSearchTool, "extract": s.executeExtractTool}
+	run := map[string]toolRunner{
+		"search":  s.executeSearchTool,
+		"extract": s.executeExtractTool,
+		"crawl":   s.executeCrawlTool,
+		"map":     s.executeMapTool,
+		"scrape":  s.executeScrapeTool,
+	}
 	openWorld := true
 	var defs []toolDef
 	for _, m := range s.toolSchemas() {
@@ -202,6 +240,14 @@ func (s *Server) toolDefinitions() []toolDef {
 
 // toolSchemas describes the tools: name, title, description and input schema.
 func (s *Server) toolSchemas() []map[string]any {
+	schemas := s.coreToolSchemas()
+	if s.crawler != nil {
+		schemas = append(schemas, s.crawlToolSchemas()...)
+	}
+	return schemas
+}
+
+func (s *Server) coreToolSchemas() []map[string]any {
 	return []map[string]any{
 		{
 			"name":        "search",

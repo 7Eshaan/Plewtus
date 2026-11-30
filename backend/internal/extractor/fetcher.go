@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -110,33 +111,108 @@ func (f *Fetcher) newClient() *http.Client {
 // out to be a PDF, that limit is lifted and only ctx bounds the download:
 // documents are larger than pages, and are worth the wait.
 func (f *Fetcher) Fetch(ctx context.Context, targetURL string) ([]byte, string, error) {
+	res, err := f.FetchPage(ctx, targetURL)
+	if err != nil {
+		return nil, "", err
+	}
+	return res.Body, res.ContentType, nil
+}
+
+// FetchResult is a fetched document and where it came from.
+type FetchResult struct {
+	Body        []byte
+	ContentType string
+	// FinalURL is the URL after redirects.
+	FinalURL   string
+	StatusCode int
+}
+
+// StatusError reports a response with a non-2xx status.
+type StatusError struct {
+	Code   int
+	Status string
+}
+
+func (e *StatusError) Error() string {
+	// http.Response.Status already reads "404 Not Found".
+	code := strconv.Itoa(e.Code)
+	status := strings.TrimSpace(e.Status)
+	if !strings.HasPrefix(status, code) {
+		status = strings.TrimSpace(code + " " + status)
+	}
+	return "upstream server responded with status " + status
+}
+
+// FetchPage is Fetch that also reports the final URL and status code.
+func (f *Fetcher) FetchPage(ctx context.Context, targetURL string) (*FetchResult, error) {
 	reqCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	pageTimer := time.AfterFunc(f.timeout, func() { cancel(errPageTimeout) })
 	defer pageTimer.Stop()
 
-	body, contentType, err := f.fetch(reqCtx, targetURL, func() { pageTimer.Stop() })
+	res, err := f.fetch(reqCtx, targetURL, func() { pageTimer.Stop() })
 	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(reqCtx), errPageTimeout) {
-		return nil, "", fmt.Errorf("page did not load within %s: %w", f.timeout, context.DeadlineExceeded)
+		return nil, fmt.Errorf("page did not load within %s: %w", f.timeout, context.DeadlineExceeded)
 	}
-	return body, contentType, err
+	return res, err
+}
+
+// FetchRaw downloads any document of at most maxBytes, such as robots.txt or
+// a sitemap, with the same SSRF protection as pages and no content-type
+// check. A non-2xx response returns the result (for its status code) along
+// with a *StatusError.
+func (f *Fetcher) FetchRaw(ctx context.Context, targetURL string, maxBytes int64) (*FetchResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, f.timeout)
+	defer cancel()
+	parsedURL, err := ValidateURL(targetURL)
+	if err != nil {
+		return nil, fmt.Errorf("url validation failed: %w", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsedURL.String(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+	req.Header.Set("User-Agent", f.userAgent)
+	req.Header.Set("Accept", "*/*")
+	resp, err := f.newClient().Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("http request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	res := &FetchResult{
+		ContentType: resp.Header.Get("Content-Type"),
+		FinalURL:    finalURL(resp, req),
+		StatusCode:  resp.StatusCode,
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return res, &StatusError{Code: resp.StatusCode, Status: resp.Status}
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("failed reading response body: %w", err)
+	}
+	if int64(len(body)) > maxBytes {
+		return nil, fmt.Errorf("response body exceeds %d bytes", maxBytes)
+	}
+	res.Body = body
+	return res, nil
 }
 
 // errPageTimeout marks a web page that exceeded the fetcher's timeout.
 var errPageTimeout = errors.New("page fetch timeout")
 
 // fetch performs Fetch; extendDeadline lifts the page timeout for PDFs.
-func (f *Fetcher) fetch(ctx context.Context, targetURL string, extendDeadline func()) ([]byte, string, error) {
+func (f *Fetcher) fetch(ctx context.Context, targetURL string, extendDeadline func()) (*FetchResult, error) {
 	// 1. Initial URL validation against SSRF
 	parsedURL, err := ValidateURL(targetURL)
 	if err != nil {
-		return nil, "", fmt.Errorf("url validation failed: %w", err)
+		return nil, fmt.Errorf("url validation failed: %w", err)
 	}
 
 	// 2. Build request with polite headers
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsedURL.String(), nil)
 	if err != nil {
-		return nil, "", fmt.Errorf("failed to create request: %w", err)
+		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 
 	req.Header.Set("User-Agent", f.userAgent)
@@ -150,12 +226,12 @@ func (f *Fetcher) fetch(ctx context.Context, targetURL string, extendDeadline fu
 	// 3. Execute request
 	resp, err := f.newClient().Do(req)
 	if err != nil {
-		return nil, "", fmt.Errorf("http request failed: %w", err)
+		return nil, fmt.Errorf("http request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, "", fmt.Errorf("upstream server responded with status %d %s", resp.StatusCode, resp.Status)
+		return nil, &StatusError{Code: resp.StatusCode, Status: resp.Status}
 	}
 
 	// 4. Read only a small prefix before MIME validation. Unsupported files
@@ -177,13 +253,13 @@ func (f *Fetcher) fetch(ctx context.Context, targetURL string, extendDeadline fu
 		}
 	})
 	if readErr != nil && !errors.Is(readErr, io.EOF) && !errors.Is(readErr, io.ErrUnexpectedEOF) {
-		return nil, "", fmt.Errorf("failed reading response body: %w", readErr)
+		return nil, fmt.Errorf("failed reading response body: %w", readErr)
 	}
 	if int64(n) > f.maxBodyBytes {
-		return nil, "", fmt.Errorf("response body exceeds %d bytes", f.maxBodyBytes)
+		return nil, fmt.Errorf("response body exceeds %d bytes", f.maxBodyBytes)
 	}
 	if n == 0 {
-		return nil, "", errors.New("response body is empty")
+		return nil, errors.New("response body is empty")
 	}
 	initialChunk := prefix[:n]
 
@@ -198,7 +274,7 @@ func (f *Fetcher) fetch(ctx context.Context, targetURL string, extendDeadline fu
 	switch {
 	case baseContentType == "application/pdf", baseContentType == "application/x-pdf":
 		if !looksLikePDF {
-			return nil, "", fmt.Errorf("content declared as %q is not a PDF file", rawContentType)
+			return nil, fmt.Errorf("content declared as %q is not a PDF file", rawContentType)
 		}
 		isPDF = true
 	case strings.Contains(baseContentType, "text/html"), strings.Contains(baseContentType, "application/xhtml+xml"):
@@ -210,13 +286,13 @@ func (f *Fetcher) fetch(ctx context.Context, targetURL string, extendDeadline fu
 		baseContentType = contentType
 	case strings.Contains(baseContentType, "text/plain"), strings.Contains(baseContentType, "application/xml"), strings.Contains(baseContentType, "text/xml"):
 		if !isHTMLContentType(baseContentType, initialChunk) {
-			return nil, "", fmt.Errorf("unsupported content type %q: only HTML webpages are extracted", rawContentType)
+			return nil, fmt.Errorf("unsupported content type %q: only HTML webpages are extracted", rawContentType)
 		}
 	default:
-		return nil, "", fmt.Errorf("unsupported content type %q: only HTML webpages and PDFs are extracted", rawContentType)
+		return nil, fmt.Errorf("unsupported content type %q: only HTML webpages and PDFs are extracted", rawContentType)
 	}
 	if !isPDF && !isHTMLContentType(baseContentType, initialChunk) {
-		return nil, "", fmt.Errorf("unsupported content type %q: only HTML webpages and PDFs are extracted", rawContentType)
+		return nil, fmt.Errorf("unsupported content type %q: only HTML webpages and PDFs are extracted", rawContentType)
 	}
 	limit := f.maxBodyBytes
 	if isPDF {
@@ -230,18 +306,29 @@ func (f *Fetcher) fetch(ctx context.Context, targetURL string, extendDeadline fu
 	if remaining > 0 {
 		rest, err := io.ReadAll(io.LimitReader(resp.Body, remaining+1))
 		if err != nil {
-			return nil, "", fmt.Errorf("failed reading response body: %w", err)
+			return nil, fmt.Errorf("failed reading response body: %w", err)
 		}
 		body = append(body, rest...)
 	}
 	if int64(len(body)) > limit {
-		return nil, "", fmt.Errorf("response body exceeds %d bytes", limit)
+		return nil, fmt.Errorf("response body exceeds %d bytes", limit)
 	}
 
+	res := &FetchResult{FinalURL: finalURL(resp, req), StatusCode: resp.StatusCode}
 	if isPDF {
-		return body, PDFContentType, nil
+		res.Body, res.ContentType = body, PDFContentType
+		return res, nil
 	}
-	return toUTF8(body, rawContentType), contentType, nil
+	res.Body, res.ContentType = toUTF8(body, rawContentType), contentType
+	return res, nil
+}
+
+// finalURL is the URL a response came from after redirects.
+func finalURL(resp *http.Response, req *http.Request) string {
+	if resp.Request != nil && resp.Request.URL != nil {
+		return resp.Request.URL.String()
+	}
+	return req.URL.String()
 }
 
 func isHTMLContentType(contentType string, chunk []byte) bool {

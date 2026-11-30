@@ -26,6 +26,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scrape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read one page whole
+         * @description Fetches one URL and returns all of its content as Markdown (or text), plus its metadata and, on request, its links. Unlike extraction in /search, the page is not reduced to one article or to a query: everything a reader sees is kept except the site's header, navigation, footer, cookie banners and overlays. Pages that draw their content with JavaScript come back with little text and a `warning`. Charged as one request.
+         */
+        post: operations["scrapePage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crawl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a crawl
+         * @description Starts crawling a website in the background and returns its ID at once (202). The crawl begins at `url`, follows links breadth first (plus the site's sitemap), stays on the site and under the start URL's path unless `entire_site` is set, obeys robots.txt, and scrapes every page it reaches into Markdown (or text) with metadata. Poll `GET /crawl/{id}` for progress and pages. Charged as one request. The page limit is capped per tier (PLEWTUS_CRAWL_FREE_MAX_PAGES for anonymous and free callers, PLEWTUS_CRAWL_MAX_PAGES for pro keys). Pages whose content is drawn by JavaScript come back with little text and a `warning`.
+         */
+        post: operations["startCrawl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crawl/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Crawl progress and pages
+         * @description Returns the crawl's status and a window of its pages in the order they finished. Use `skip` and `limit` to page through results; `next` is the `skip` for the following window. Not charged against rate limits. Finished crawls are kept for PLEWTUS_CRAWL_JOB_TTL_SECONDS (default one hour) and are lost when the server restarts.
+         */
+        get: operations["getCrawl"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a crawl
+         * @description Stops a running crawl. Pages already finished stay retrievable.
+         */
+        delete: operations["cancelCrawl"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List a site's URLs
+         * @description Lists the URLs of a website from its sitemaps (robots.txt Sitemap lines or /sitemap.xml) and the links on its start page, without reading the pages. Keeps same-site URLs that robots.txt allows. Charged as one request.
+         */
+        post: operations["mapSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -325,6 +409,198 @@ export interface components {
              */
             code: number;
         };
+        ScrapeRequest: {
+            /**
+             * @description Page to read; https:// is assumed without a scheme.
+             * @example https://github.com
+             */
+            url: string;
+            /**
+             * @description What the page returns besides metadata.
+             * @default [
+             *       "markdown"
+             *     ]
+             */
+            formats: ("markdown" | "text" | "links")[];
+            /**
+             * @description Character cap for markdown and text.
+             * @default 500000
+             */
+            max_chars: number;
+        };
+        CrawlRequest: {
+            /**
+             * @description Page to start from; https:// is assumed without a scheme.
+             * @example https://go.dev/doc/
+             */
+            url: string;
+            /**
+             * @description Most pages to return, failed pages included. Capped per tier.
+             * @default 10
+             */
+            limit: number;
+            /**
+             * @description How many links away from the start page to go.
+             * @default 3
+             */
+            max_depth: number;
+            /** @description Regular expressions (RE2) matched against each URL's path and query; only matching URLs are followed. */
+            include_paths?: string[];
+            /** @description Regular expressions (RE2); matching URLs are skipped. */
+            exclude_paths?: string[];
+            /** @description Follow links anywhere on the site, not only under the start URL's path. */
+            entire_site?: boolean;
+            /** @description Also follow links to subdomains of the start host. */
+            allow_subdomains?: boolean;
+            /** @description Discover pages only by following links. */
+            ignore_sitemap?: boolean;
+            /**
+             * @description What each page returns besides metadata.
+             * @default [
+             *       "markdown"
+             *     ]
+             */
+            formats: ("markdown" | "text" | "links")[];
+            /**
+             * @description Character cap for each page's markdown and text.
+             * @default 100000
+             */
+            max_chars_per_page: number;
+        };
+        CrawlStarted: {
+            /** @description Crawl ID. */
+            id: string;
+            /**
+             * @description Always `scraping`.
+             * @enum {string}
+             */
+            status: "scraping";
+            /** @description Path to poll, /crawl/{id}. */
+            url: string;
+            /** @description Page limit the crawl runs with, after the tier cap. */
+            limit: number;
+        };
+        CrawlStatus: {
+            /** @description Crawl ID. */
+            id: string;
+            /**
+             * @description Job state.
+             * @enum {string}
+             */
+            status: "scraping" | "completed" | "failed" | "cancelled";
+            /** @description Normalized start URL. */
+            url: string;
+            /** @description Page limit. */
+            limit: number;
+            /** @description Pages finished, failed ones included. */
+            completed: number;
+            /** @description Finished pages that returned an error. */
+            failed: number;
+            /** @description In-scope URLs found so far. */
+            discovered: number;
+            /**
+             * Format: date-time
+             * @description Start time.
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description End time.
+             */
+            finished_at?: string;
+            /**
+             * Format: date-time
+             * @description When the results are deleted.
+             */
+            expires_at?: string;
+            /** @description Why the crawl failed or stopped early (robots.txt, time limit). */
+            error?: string;
+            /** @description Pages [skip, skip+len) in the order they finished. */
+            data: components["schemas"]["ScrapedPage"][];
+            /** @description `skip` for the next window when more pages are available. */
+            next?: number;
+        };
+        ScrapedPage: {
+            /** @description Main content as Markdown (when requested). */
+            markdown?: string;
+            /** @description Main content as plain text (when requested). */
+            text?: string;
+            /** @description Every link on the page as an absolute URL (when requested). */
+            links?: string[];
+            metadata: components["schemas"]["PageMeta"];
+            /** @description Markdown or text was cut to max_chars_per_page. */
+            truncated?: boolean;
+            /** @description Content is probably incomplete, e.g. the page draws its content with JavaScript. */
+            warning?: string;
+            /** @description Why the page has no content (HTTP error, timeout, unsupported type). */
+            error?: string;
+        };
+        PageMeta: {
+            /** @description Page title. */
+            title?: string;
+            /** @description Meta description. */
+            description?: string;
+            /** @description Author. */
+            author?: string;
+            /** @description Publication date (YYYY-MM-DD). */
+            published_date?: string;
+            /** @description The <html lang> attribute. */
+            language?: string;
+            /** @description rel=canonical link. */
+            canonical_url?: string;
+            /** @description Declared favicon. */
+            favicon?: string;
+            /** @description og:image or twitter:image. */
+            image?: string;
+            /** @description og:site_name. */
+            site_name?: string;
+            /** @description URL that was requested. */
+            source_url: string;
+            /** @description Final URL after redirects. */
+            url?: string;
+            /** @description HTTP status code. */
+            status_code?: number;
+            /** @description Response content type. */
+            content_type?: string;
+            /** @description Links away from the crawl's start page. */
+            depth: number;
+            /** @description The page's <meta> tags by name or property. */
+            tags?: {
+                [key: string]: string;
+            };
+            /**
+             * Format: date-time
+             * @description When the page was fetched.
+             */
+            scraped_at?: string;
+            /** @description Length of the whole page body in characters. */
+            total_chars?: number;
+        };
+        MapRequest: {
+            /**
+             * @description Site or page to map; https:// is assumed.
+             * @example https://nextjs.org
+             */
+            url: string;
+            /** @description Keep only URLs containing one of these words, best matches first. */
+            search?: string;
+            /**
+             * @description Most URLs to return.
+             * @default 100
+             */
+            limit: number;
+            /** @description Also list subdomain pages. */
+            allow_subdomains?: boolean;
+            /** @description Use only the start page's links. */
+            ignore_sitemap?: boolean;
+        };
+        MapResponse: {
+            /** @description Requested URL. */
+            url: string;
+            links: string[];
+            /** @description Time taken in milliseconds. */
+            took_ms: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -417,6 +693,296 @@ export interface operations {
             };
             /** @description The search exceeded its time budget. */
             504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    scrapePage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScrapeRequest"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapedPage"];
+                };
+            };
+            /** @description Malformed JSON, invalid options, or a URL that is not public HTTP(S). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key when auth is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit or daily quota exceeded. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The page could not be read (`scrape_failed`): HTTP error, timeout, unsupported content. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    startCrawl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrawlRequest"];
+            };
+        };
+        responses: {
+            /** @description Crawl started. */
+            202: {
+                headers: {
+                    /** @description Maximum requests allowed per minute in active tier. */
+                    "X-RateLimit-Limit"?: number;
+                    /** @description Remaining requests in current rate limit window. */
+                    "X-RateLimit-Remaining"?: number;
+                    /** @description Seconds until rate limit bucket refills. */
+                    "X-RateLimit-Reset"?: number;
+                    /** @description Path to poll, /crawl/{id}. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrawlStarted"];
+                };
+            };
+            /** @description Malformed JSON, invalid options, or a URL that is not public HTTP(S). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key when auth is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller already has a crawl running (`crawl_in_progress`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit or daily quota exceeded. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server is running its maximum number of crawls (`crawler_busy`); retry after Retry-After seconds. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getCrawl: {
+        parameters: {
+            query?: {
+                /** @description Pages to skip. */
+                skip?: number;
+                /** @description Most pages to return. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Crawl ID returned by POST /crawl. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Crawl status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrawlStatus"];
+                };
+            };
+            /** @description Missing or invalid API key when auth is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unknown or expired crawl. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancelCrawl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Crawl ID returned by POST /crawl. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Crawl status after cancelling. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrawlStatus"];
+                };
+            };
+            /** @description Missing or invalid API key when auth is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unknown or expired crawl. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mapSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapRequest"];
+            };
+        };
+        responses: {
+            /** @description URLs found. */
+            200: {
+                headers: {
+                    /** @description Maximum requests allowed per minute in active tier. */
+                    "X-RateLimit-Limit"?: number;
+                    /** @description Remaining requests in current rate limit window. */
+                    "X-RateLimit-Remaining"?: number;
+                    /** @description Seconds until rate limit bucket refills. */
+                    "X-RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapResponse"];
+                };
+            };
+            /** @description Malformed JSON, invalid options, or a URL that is not public HTTP(S). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Missing or invalid API key when auth is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit or daily quota exceeded. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The site could not be read. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

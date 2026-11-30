@@ -171,7 +171,36 @@ Fetches specific URLs and returns clean content, with SSRF protection and size l
 - `query` (`string`, optional): Focus for `"highlights"` mode.
 - `max_chars` (`integer`, optional): Character limit per page (default 4000, maximum 20000). With `query`, longer pages are reduced to the most relevant passages; without it, to the start of the page. Works for web pages and PDFs (PDFs need `pdftotext` on the server).
 
-Both tools are annotated `readOnlyHint: true` and `openWorldHint: true`.
+### 3. `scrape`
+Reads one page whole, the same way as `POST /scrape` and the playground's Crawl tab: everything a reader sees, minus the site's header, navigation, footer, cookie banners and overlays. Unlike `extract`, nothing is cut down to the passages that match a query, so use it when the agent needs the full page (a pricing page, a docs page, a table).
+
+**Parameters:**
+- `url` (`string`, **required**): Page to read (`https://` is assumed).
+- `max_chars` (`integer`, optional): Character limit (default 20000, max 100000). A longer page is cut at the end and the output says so.
+- `format` (`string`, optional): `"text"` (default: a short header with URL, title and description, then the Markdown) or `"json"` (the `POST /scrape` response: markdown plus all metadata).
+
+### 4. `crawl`
+Reads a website or one section of it: starts at `url`, follows links breadth first, and returns each page's Markdown with its title, description and depth. Stays under the start URL's path unless `entire_site` is set, and obeys robots.txt. The crawl runs inside the call (at most 90 s) and returns the pages finished by then.
+
+**Parameters:**
+- `url` (`string`, **required**): Page to start from (`https://` is assumed).
+- `limit` (`integer`, optional): Most pages (default 5; at most 25 over stdio, 10 over HTTP).
+- `max_depth` (`integer`, optional): Links away from the start page (default 3, max 10).
+- `include_paths` / `exclude_paths` (`array<string>`, optional): Regular expressions on URL paths, e.g. `["^/docs/"]`.
+- `entire_site` (`boolean`, optional): Follow links anywhere on the site.
+- `max_chars_per_page` (`integer`, optional): Characters per page (default 3000, max 20000).
+- `format` (`string`, optional): `"text"` (default) or `"json"` (an array of pages with full metadata, as in the REST API).
+
+### 5. `map`
+Lists a site's URLs from its sitemap and the links on its start page, without reading them. Good for finding the pages worth an `extract` call.
+
+**Parameters:**
+- `url` (`string`, **required**): Site or page to map.
+- `search` (`string`, optional): Keep only URLs containing one of these words, best matches first.
+- `limit` (`integer`, optional): Most URLs (default 100, max 1000).
+- `allow_subdomains` (`boolean`, optional): Include subdomains.
+
+`scrape`, `crawl` and `map` are present when `PLEWTUS_CRAWL_ENABLED` is `true` (the default). All tools are annotated `readOnlyHint: true` and `openWorldHint: true`.
 
 ---
 

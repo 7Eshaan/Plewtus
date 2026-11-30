@@ -10,6 +10,7 @@ import (
 
 	"plewtus/internal/cache"
 	"plewtus/internal/config"
+	"plewtus/internal/crawler"
 	"plewtus/internal/extractor"
 	"plewtus/internal/orchestrator"
 	"plewtus/internal/provider/all"
@@ -23,6 +24,8 @@ const maxPageFetchTimeout = 5 * time.Second
 type Components struct {
 	Orchestrator *orchestrator.Orchestrator
 	Extractor    *extractor.Extractor
+	// Crawler maps and crawls sites through the extractor.
+	Crawler *crawler.Crawler
 }
 
 // Build constructs the provider registry, extractor, cache, circuit breakers,
@@ -80,7 +83,12 @@ func Build(cfg *config.Config, logger *slog.Logger) *Components {
 		logger.Warn("pdf extraction unavailable: pdftotext (poppler-utils) is not installed; PDF results will report content_error")
 	}
 
-	return &Components{Orchestrator: orch, Extractor: ext}
+	crawl := crawler.New(ext, ext, crawler.Options{
+		Concurrency: cfg.CrawlConcurrency,
+		Logger:      logger,
+	})
+
+	return &Components{Orchestrator: orch, Extractor: ext, Crawler: crawl}
 }
 
 // FallbackProviders lists the engines that may stand in when every requested

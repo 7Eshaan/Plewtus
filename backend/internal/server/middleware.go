@@ -75,7 +75,7 @@ func (w *jsonErrorWriter) WriteHeader(code int) {
 	if (code == http.StatusNotFound || code == http.StatusMethodNotAllowed) && !isJSON {
 		w.intercepted = true
 		w.Header().Del("X-Content-Type-Options")
-		token, message := "not_found", "No such endpoint. Available: POST /search, GET /health, POST /mcp (when enabled)."
+		token, message := "not_found", "No such endpoint. Available: POST /search, POST /scrape, POST /crawl, GET|DELETE /crawl/{id}, POST /map, GET /health, POST /mcp (when enabled)."
 		if code == http.StatusMethodNotAllowed {
 			token, message = "method_not_allowed", "Method not allowed for this endpoint."
 		}
@@ -103,7 +103,7 @@ func JSONErrorMiddleware(next http.Handler) http.Handler {
 func CORSMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-API-Key, Mcp-Protocol-Version, Mcp-Method, Mcp-Name")
 		w.Header().Set("Access-Control-Expose-Headers", "X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-Quota-Limit, X-Quota-Remaining, X-Quota-Reset, Retry-After")
 

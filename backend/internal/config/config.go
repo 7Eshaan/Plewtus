@@ -49,6 +49,21 @@ type Config struct {
 	// and free-tier callers on /mcp (pro keys use the pro tier limits).
 	MCPFreeRateLimit  int
 	MCPFreeDailyQuota int
+	// CrawlEnabled serves POST /crawl, GET|DELETE /crawl/{id}, and POST /map,
+	// and adds the crawl and map MCP tools.
+	CrawlEnabled bool
+	// CrawlMaxPages caps one crawl for pro API keys; CrawlFreeMaxPages caps
+	// it for anonymous and free-tier callers.
+	CrawlMaxPages     int
+	CrawlFreeMaxPages int
+	// CrawlMaxJobs bounds crawls running at once on this server.
+	CrawlMaxJobs int
+	// CrawlConcurrency is how many pages one crawl fetches at once.
+	CrawlConcurrency int
+	// CrawlTimeout bounds one crawl job from start to finish.
+	CrawlTimeout time.Duration
+	// CrawlJobTTL is how long a finished crawl's results stay retrievable.
+	CrawlJobTTL time.Duration
 	// Commit is the VCS revision the binary was built from, when known.
 	Commit string
 	// Warnings describe settings that could not be used as given and were
@@ -100,6 +115,17 @@ func Load() *Config {
 		MCPAllowedOrigins:       getEnvAsSlice("PLEWTUS_MCP_ALLOWED_ORIGINS", nil),
 		MCPFreeRateLimit:        l.int("PLEWTUS_MCP_FREE_RATE_LIMIT", 5, 1),
 		MCPFreeDailyQuota:       l.int("PLEWTUS_MCP_FREE_DAILY_QUOTA", 50, 0),
+		CrawlEnabled:            l.bool("PLEWTUS_CRAWL_ENABLED", true),
+		CrawlMaxPages:           l.int("PLEWTUS_CRAWL_MAX_PAGES", 100, 1),
+		CrawlFreeMaxPages:       l.int("PLEWTUS_CRAWL_FREE_MAX_PAGES", 25, 1),
+		CrawlMaxJobs:            l.int("PLEWTUS_CRAWL_MAX_JOBS", 2, 1),
+		CrawlConcurrency:        l.int("PLEWTUS_CRAWL_CONCURRENCY", 2, 1),
+		CrawlTimeout:            time.Duration(l.int("PLEWTUS_CRAWL_TIMEOUT_SECONDS", 600, 10)) * time.Second,
+		CrawlJobTTL:             time.Duration(l.int("PLEWTUS_CRAWL_JOB_TTL_SECONDS", 3600, 60)) * time.Second,
+	}
+	if cfg.CrawlFreeMaxPages > cfg.CrawlMaxPages {
+		l.warnf("PLEWTUS_CRAWL_FREE_MAX_PAGES (%d) is above PLEWTUS_CRAWL_MAX_PAGES (%d); using %d", cfg.CrawlFreeMaxPages, cfg.CrawlMaxPages, cfg.CrawlMaxPages)
+		cfg.CrawlFreeMaxPages = cfg.CrawlMaxPages
 	}
 	cfg.MCPAuthRequired = l.bool("PLEWTUS_MCP_AUTH_REQUIRED", cfg.AuthRequired)
 	l.checkLogLevel(cfg.LogLevel)

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"plewtus/internal/config"
+	"plewtus/internal/crawler"
 	"plewtus/internal/model"
 	"plewtus/internal/usage"
 )
@@ -29,6 +30,10 @@ type Server struct {
 	server    *http.Server
 	// mcpEnabled is set when WithMCP has registered /mcp.
 	mcpEnabled bool
+	// crawler and crawlJobs are set when WithCrawler has registered the
+	// crawl and map endpoints.
+	crawler   *crawler.Crawler
+	crawlJobs *crawler.Jobs
 }
 
 // New creates and configures a new Server instance.
@@ -109,6 +114,7 @@ func (s *Server) Start() error {
 		slog.Int("free_daily_quota", s.cfg.FreeTierDailyQuota),
 		slog.Bool("mcp_http", s.mcpEnabled),
 		slog.Bool("mcp_auth_required", s.mcpEnabled && s.cfg.MCPAuthRequired),
+		slog.Bool("crawl", s.crawlJobs != nil),
 	)
 
 	err := s.server.ListenAndServe()
@@ -136,6 +142,9 @@ func writeTimeout(cfg *config.Config) time.Duration {
 // Shutdown gracefully stops the HTTP server.
 func (s *Server) Shutdown(ctx context.Context) error {
 	s.logger.Info("shutting down server")
+	if s.crawlJobs != nil {
+		s.crawlJobs.Close()
+	}
 	if s.server != nil {
 		return s.server.Shutdown(ctx)
 	}
