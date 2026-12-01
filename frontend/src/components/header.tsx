@@ -11,13 +11,14 @@ import { cn } from "@/lib/cn";
 /**
  * Which page section is in view: the one crossing a band just above the
  * middle of the screen. Drives the active link in the header and the drawer.
+ * The demo at the top has no link, so while it is in view nothing is active.
  */
 function useActiveSection(): string {
-  const [active, setActive] = useState<string>(SECTION_LINKS[0].href);
+  const [active, setActive] = useState<string>("#demo");
   useEffect(() => {
-    const sections = SECTION_LINKS.map((link) => document.querySelector<HTMLElement>(link.href)).filter(
-      (el): el is HTMLElement => el !== null
-    );
+    const sections = ["#demo", ...SECTION_LINKS.map((link) => link.href)]
+      .map((href) => document.querySelector<HTMLElement>(href))
+      .filter((el): el is HTMLElement => el !== null);
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
