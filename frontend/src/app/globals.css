@@ -476,3 +476,35 @@ body {
     scrollbar-color: var(--md-sys-color-primary-container) transparent;
   }
 }
+
+/* Current section link in the header and drawer, and the selected Search /
+   Crawl switch: black pill, white text, and a purple gradient ring drawn by
+   a border-box background behind a black padding-box. The ring's colours
+   turn slowly around the pill; --pill-angle is registered so it animates
+   (browsers without @property show the ring still). */
+@property --pill-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.nav-pill-active {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(#000, #000) padding-box,
+    conic-gradient(from var(--pill-angle), #5b00b0, #8700ff, #d9b3ff, #8700ff, #5b00b0) border-box;
+  color: #fff;
+  animation: pill-ring-turn 4s linear infinite;
+}
+
+@keyframes pill-ring-turn {
+  to {
+    --pill-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-pill-active {
+    animation: none;
+  }
+}

@@ -83,7 +83,7 @@ export function Header() {
                 aria-current={current ? "location" : undefined}
                 className={cn(
                   "state-layer focus-ring inline-flex h-10 items-center rounded-corner-full px-4 text-label-lg transition-colors motion-effects",
-                  current ? "bg-secondary-container text-on-secondary-container" : "text-on-surface-variant"
+                  current ? "nav-pill-active" : "border-2 border-transparent text-on-surface-variant"
                 )}
               >
                 {link.label}

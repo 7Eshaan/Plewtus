@@ -46,7 +46,7 @@ export function MobileNav({ active }: { active: string }) {
                 aria-current={current ? "location" : undefined}
                 className={cn(
                   "state-layer focus-ring flex h-14 items-center rounded-corner-full px-4 text-label-lg",
-                  current ? "bg-secondary-container text-on-secondary-container" : "text-on-surface-variant"
+                  current ? "nav-pill-active" : "border-2 border-transparent text-on-surface-variant"
                 )}
               >
                 {link.label}

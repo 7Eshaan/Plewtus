@@ -285,6 +285,7 @@ export function Playground() {
     <div className="flex w-full flex-col items-center gap-3">
       <SegmentedControl
         ariaLabel="Playground mode"
+        variant="gradient"
         value={mode}
         onChange={setMode}
         options={[

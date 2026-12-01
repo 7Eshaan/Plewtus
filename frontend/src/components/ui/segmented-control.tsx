@@ -17,6 +17,8 @@ interface SegmentedControlProps<T extends string> {
   size?: "sm" | "md";
   /** Stretch the group to its container, sharing the width equally. */
   fullWidth?: boolean;
+  /** "gradient": the selected button is a black pill with a moving purple ring. */
+  variant?: "tonal" | "gradient";
 }
 
 const SIZES = {
@@ -39,6 +41,7 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   size = "md",
   fullWidth = false,
+  variant = "tonal",
 }: SegmentedControlProps<T>) {
   const { button, outer } = SIZES[size];
   const last = options.length - 1;
@@ -70,9 +73,13 @@ export function SegmentedControl<T extends string>({
               "transition-[border-radius,background-color,color] motion-spatial-fast",
               button,
               fullWidth && "flex-1",
-              selected
-                ? "bg-secondary-container text-on-secondary-container"
-                : "bg-surface-container-highest text-on-surface-variant"
+              variant === "gradient"
+                ? selected
+                  ? "nav-pill-active"
+                  : "border-2 border-transparent bg-surface-container-highest text-on-surface-variant"
+                : selected
+                  ? "bg-secondary-container text-on-secondary-container"
+                  : "bg-surface-container-highest text-on-surface-variant"
             )}
           >
             {option.label}
