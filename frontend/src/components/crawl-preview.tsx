@@ -162,7 +162,9 @@ export function CrawlPreview() {
         </div>
       </form>
 
-      <div className="flex flex-col md:h-[520px]">
+      {/* 500px makes the whole panel as tall as the Search one (580px), so
+          switching between them doesn't resize the hero. */}
+      <div className="flex flex-col md:h-[500px]">
         <div className="relative flex shrink-0 items-center justify-between gap-2 border-y border-outline-variant sm:pr-4">
           <Tabs
             ariaLabel="Page output"

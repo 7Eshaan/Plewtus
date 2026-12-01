@@ -11,6 +11,7 @@ import { useEffect, useRef } from "react";
  */
 const FRAGMENT = `precision highp float;
 uniform vec2 u_size;
+uniform float u_height;
 uniform float u_time;
 uniform vec3 u_colour;
 uniform float u_ratio;
@@ -65,8 +66,10 @@ vec3 scene(vec2 uv, float aspect, float t, vec3 colour) {
 
   // Stars, far to near, only in the space outside the planet.
   // Each layer shifts against the pointer by its depth, for parallax.
-  vec2 px = gl_FragCoord.xy / u_ratio;
-  vec2 shift = (u_pointer - vec2(0.5, 0.75)) * vec2(-14.0, -10.0);
+  // Measured down from the top edge, so the stars stay put when the hero's
+  // height changes.
+  vec2 px = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y) / u_ratio;
+  vec2 shift = (u_pointer - vec2(0.5, 0.75)) * vec2(-14.0, 10.0);
   // Densities match the previous CSS starfield: about one star per 2200,
   // 9000 and 37000 px² (cell² / chance).
   float s = stars(px + shift * 0.4, 36.0, 0.60, 0.45, 0.65, 0.0, t, 1.0)
@@ -77,8 +80,13 @@ vec3 scene(vec2 uv, float aspect, float t, vec3 colour) {
 }
 
 void main() {
-  vec2 uv = gl_FragCoord.xy / u_size;
-  gl_FragColor = vec4(scene(uv, u_size.x / u_size.y, u_time, u_colour), 1.0);
+  // The scene is laid out against u_height, which eases toward the canvas's
+  // height: when the hero grows or shrinks, the planet glides to its new size
+  // and place instead of jumping. With u_height equal to the canvas height,
+  // uv is plain gl_FragCoord / u_size.
+  float fromTop = u_size.y - gl_FragCoord.y;
+  vec2 uv = vec2(gl_FragCoord.x / u_size.x, 1.0 - fromTop / u_height);
+  gl_FragColor = vec4(scene(uv, u_size.x / u_height, u_time, u_colour), 1.0);
 }`;
 
 const VERTEX = "attribute vec2 corner; void main() { gl_Position = vec4(corner, 0.0, 1.0); }";
@@ -138,11 +146,15 @@ export function EclipseBackground({ className = "" }: { className?: string }) {
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
     const uSize = gl.getUniformLocation(program, "u_size");
+    const uHeight = gl.getUniformLocation(program, "u_height");
     const uTime = gl.getUniformLocation(program, "u_time");
     const uColour = gl.getUniformLocation(program, "u_colour");
     const uRatio = gl.getUniformLocation(program, "u_ratio");
     const uPointer = gl.getUniformLocation(program, "u_pointer");
     let ratio = 1;
+    // The height the scene is laid out against (device px), easing toward
+    // canvas.height; 0 until the canvas has been sized.
+    let height = 0;
 
     // Where the light points, as a fraction of the canvas (y up). It eases
     // toward the target each frame; with no pointer over the hero for a few
@@ -169,13 +181,18 @@ export function EclipseBackground({ className = "" }: { className?: string }) {
         colour = css;
         gl.uniform3fv(uColour, cssColourToRgb(css));
       }
+      // Glide only while animating on screen; otherwise take the new height.
+      if (!height || still || !visible) height = canvas.height;
+      else if (Math.abs(canvas.height - height) < 0.5) height = canvas.height;
+      else height += (canvas.height - height) * 0.12;
       gl.uniform2f(uSize, canvas.width, canvas.height);
+      gl.uniform1f(uHeight, height);
       gl.uniform1f(uRatio, ratio);
       gl.uniform1f(uTime, still ? 8 : now / 1000);
       if (!still) {
         if (!pointerActive || now - lastPointer > 4000) {
           // ±0.16 rad along the rim, as in the original sway.
-          const aspect = canvas.width / canvas.height || 1;
+          const aspect = canvas.width / height || 1;
           target.x = REST.x + (Math.sin((now / 1000) * 0.3) * 0.31) / aspect;
           target.y = REST.y;
         }
@@ -190,12 +207,19 @@ export function EclipseBackground({ className = "" }: { className?: string }) {
       if (!frame && visible) frame = requestAnimationFrame(draw);
     };
 
+    // Resizing a canvas clears it, so draw again right here, before the
+    // browser paints, rather than on the next frame (which would show one
+    // blank frame). The first sizing sets the layout height outright.
+    let sized = false;
     const resizeObserver = new ResizeObserver(() => {
       ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
       canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
       canvas.height = Math.max(1, Math.round(canvas.clientHeight * ratio));
       gl.viewport(0, 0, canvas.width, canvas.height);
-      schedule();
+      if (!sized) height = 0;
+      sized = true;
+      cancelAnimationFrame(frame);
+      draw(performance.now());
     });
     // Off screen: stop drawing entirely.
     const intersectionObserver = new IntersectionObserver(([entry]) => {
