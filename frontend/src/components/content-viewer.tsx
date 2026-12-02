@@ -136,7 +136,7 @@ export function ContentViewer({ content, title }: ContentViewerProps) {
                 </ReactMarkdown>
               </div>
             ) : (
-              <pre className="max-h-96 overflow-x-auto whitespace-pre-wrap rounded-corner-sm bg-code-surface p-3 font-mono text-[12px] text-code-on-surface">
+              <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-corner-sm bg-code-surface p-3 font-mono text-[12px] text-code-on-surface">
                 {content.markdown}
               </pre>
             ))}
@@ -155,7 +155,7 @@ export function ContentViewer({ content, title }: ContentViewerProps) {
           )}
 
           {kind === "text" && (
-            <p className="max-h-80 overflow-y-auto whitespace-pre-line text-body-md text-on-surface-variant">{content.text}</p>
+            <p className="max-h-80 overflow-y-auto whitespace-pre-line pr-2 text-body-md text-on-surface-variant">{content.text}</p>
           )}
 
           <div className="flex flex-wrap items-center gap-3 border-t border-outline-variant pt-2 text-label-md text-on-surface-variant">
