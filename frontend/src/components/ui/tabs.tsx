@@ -30,7 +30,7 @@ interface TabsProps<T extends string> {
  */
 export function Tabs<T extends string>({ tabs, value, onChange, ariaLabel, idBase, panelId, className }: TabsProps<T>) {
   return (
-    <div role="tablist" aria-label={ariaLabel} onKeyDown={handleArrowNav} className={cn("flex items-center overflow-x-auto [scrollbar-width:none]", className)}>
+    <div role="tablist" aria-label={ariaLabel} onKeyDown={handleArrowNav} className={cn("flex items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
       {tabs.map((tab) => {
         const selected = tab.value === value;
         return (

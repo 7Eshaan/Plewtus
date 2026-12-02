@@ -166,8 +166,8 @@ export function CodePanel<T extends string>({
         <CopyButton size="sm" tone="code" getText={() => code} ariaLabel={copyLabel} />
       </div>
 
-      <div className={cn("overflow-y-auto", maxHeight)}>
-        <pre className="min-h-[260px] px-6 pb-7 pt-5 font-mono text-[14px] leading-[1.8] whitespace-pre-wrap text-code-on-surface [overflow-wrap:anywhere] [tab-size:4] selection:bg-primary-container/60">
+      <div className={cn("mr-1 overflow-y-auto", maxHeight)}>
+        <pre className="min-h-[260px] pb-7 pl-6 pr-5 pt-5 font-mono text-[14px] leading-[1.8] whitespace-pre-wrap text-code-on-surface [overflow-wrap:anywhere] [tab-size:4] selection:bg-primary-container/60">
           <code>
             {lines.map((line, i) => (
               <span key={i} className="block" style={hangingIndent(line)}>
