@@ -497,6 +497,16 @@ body {
   animation: pill-ring-turn 4s linear infinite;
 }
 
+/* The code windows in MCP Setup and API Quickstart get the same turning ring,
+   around their own dark surface instead of black. */
+.code-panel-ring {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--color-code-surface), var(--color-code-surface)) padding-box,
+    conic-gradient(from var(--pill-angle), #5b00b0, #8700ff, #d9b3ff, #8700ff, #5b00b0) border-box;
+  animation: pill-ring-turn 4s linear infinite;
+}
+
 @keyframes pill-ring-turn {
   to {
     --pill-angle: 360deg;
@@ -504,7 +514,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav-pill-active {
+  .nav-pill-active,
+  .code-panel-ring {
     animation: none;
   }
 }

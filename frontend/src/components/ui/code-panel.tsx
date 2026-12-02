@@ -88,6 +88,30 @@ function tokenize(code: string, language: CodeLanguage): Token[] {
   return tokens;
 }
 
+/** Splits the tokens into lines, cutting a token that spans lines (a multi-line string) at each newline. */
+function splitLines(tokens: Token[]): Token[][] {
+  const lines: Token[][] = [[]];
+  for (const token of tokens) {
+    token.text.split("\n").forEach((part, i) => {
+      if (i > 0) lines.push([]);
+      if (part) lines[lines.length - 1].push({ text: part, className: token.className });
+    });
+  }
+  if (lines.length > 1 && lines[lines.length - 1].length === 0) lines.pop();
+  return lines;
+}
+
+/**
+ * Long lines wrap instead of scrolling sideways. A wrapped line continues two
+ * characters in from where its own text starts (a hanging indent), so it reads
+ * as one line: the first row starts at the edge, the rest sit indented.
+ */
+function hangingIndent(line: Token[]) {
+  const lead = line.map((t) => t.text).join("").match(/^[ \t]*/)?.[0] ?? "";
+  const width = lead.replace(/\t/g, "    ").length + 2;
+  return { paddingLeft: `${width}ch`, textIndent: `-${width}ch` };
+}
+
 /** A code window (dark in both themes) with optional tabs and a copy button. */
 export function CodePanel<T extends string>({
   code,
@@ -100,17 +124,21 @@ export function CodePanel<T extends string>({
   copyLabel,
   maxHeight = "max-h-[420px]",
 }: CodePanelProps<T>) {
-  const tokens = useMemo(() => tokenize(code, language), [code, language]);
+  const lines = useMemo(() => splitLines(tokenize(code, language)), [code, language]);
 
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-corner-xl border border-code-outline bg-code-surface shadow-elevation-3">
-      <div className="flex items-center justify-between gap-3 px-2.5 pt-2.5">
+    <div className="flex min-w-0 flex-col overflow-hidden code-panel-ring rounded-corner-xl shadow-elevation-3">
+      {/* Tabs wrap onto a second row when they don't fit, instead of scrolling
+          sideways and hiding the first or last tab; the copy button stays at
+          the top right. Spacing is tight enough that the MCP panel's six tabs fit
+          on one row at its desktop width. */}
+      <div className="flex items-start justify-between gap-2 px-2.5 pt-2.5">
         {tabs && activeTab && onTabChange ? (
           <div
             role="tablist"
             aria-label={tabsLabel}
             onKeyDown={handleArrowNav}
-            className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+            className="flex min-w-0 flex-wrap items-center"
           >
             {tabs.map((tab) => {
               const selected = tab.value === activeTab;
@@ -123,7 +151,7 @@ export function CodePanel<T extends string>({
                   tabIndex={selected ? 0 : -1}
                   onClick={() => onTabChange(tab.value)}
                   className={cn(
-                    "state-layer focus-ring inline-flex h-8 shrink-0 cursor-pointer items-center rounded-corner-full px-3 text-label-lg whitespace-nowrap transition-colors motion-effects",
+                    "state-layer focus-ring inline-flex h-8 shrink-0 cursor-pointer items-center rounded-corner-full px-2 text-label-lg whitespace-nowrap transition-colors motion-effects",
                     selected ? "bg-code-surface-high text-code-on-surface" : "text-code-on-surface-variant"
                   )}
                 >
@@ -138,18 +166,26 @@ export function CodePanel<T extends string>({
         <CopyButton size="sm" tone="code" getText={() => code} ariaLabel={copyLabel} />
       </div>
 
-      <div className={cn("overflow-auto", maxHeight)}>
-        <pre className="min-h-[260px] px-6 pb-7 pt-5 font-mono text-[14px] leading-[1.8] text-code-on-surface [tab-size:4] selection:bg-primary-container/60">
+      <div className={cn("overflow-y-auto", maxHeight)}>
+        <pre className="min-h-[260px] px-6 pb-7 pt-5 font-mono text-[14px] leading-[1.8] whitespace-pre-wrap text-code-on-surface [overflow-wrap:anywhere] [tab-size:4] selection:bg-primary-container/60">
           <code>
-            {tokens.map((token, i) =>
-              token.className ? (
-                <span key={i} className={token.className}>
-                  {token.text}
-                </span>
-              ) : (
-                token.text
-              )
-            )}
+            {lines.map((line, i) => (
+              <span key={i} className="block" style={hangingIndent(line)}>
+                {line.length === 0 ? (
+                  <br />
+                ) : (
+                  line.map((token, j) =>
+                    token.className ? (
+                      <span key={j} className={token.className}>
+                        {token.text}
+                      </span>
+                    ) : (
+                      token.text
+                    )
+                  )
+                )}
+              </span>
+            ))}
           </code>
         </pre>
       </div>

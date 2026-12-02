@@ -27,6 +27,17 @@ claude mcp add --transport http plewtus https://your-plewtus-host/mcp --header "
 }
 ```
 
+```jsonc
+// Google Antigravity (~/.gemini/config/mcp_config.json or .agents/mcp_config.json)
+{
+  "mcpServers": {
+    "plewtus": {
+      "serverUrl": "https://your-plewtus-host/mcp"
+    }
+  }
+}
+```
+
 In Claude (web or desktop), add it under **Settings → Connectors → Add custom connector** with the same URL. Claude's custom connectors connect without credentials or with OAuth, so for them the endpoint must allow anonymous calls (`PLEWTUS_MCP_AUTH_REQUIRED=false`).
 
 **How it behaves**
@@ -129,18 +140,32 @@ Add to your MCP settings:
 }
 ```
 
-### 5. DeepSeek Harness (`cordis.patch.yml`)
-Add to `~/.dsh/profiles/<profile>/cordis.patch.yml`. New plugins must go under `- insert:`; a bare `- id:` entry only overrides a plugin that already exists, so the harness would ignore it and print a warning.
-```yaml
-- insert:
-    - id: mcp-plewtus
-      name: "@deepseek-ai/dsh-mcp-client"
-      config:
-        serverName: plewtus
-        transport: stdio
-        command: "/absolute/path/to/Plewtus/backend/bin/plewtus-mcp"
+### 5. Google Antigravity (`mcp_config.json`)
+
+Add Plewtus to Antigravity's MCP config. The Antigravity app, IDE and CLI share these files:
+
+- **All projects:** `~/.gemini/config/mcp_config.json`
+- **One workspace:** `.agents/mcp_config.json` in the workspace
+
+In the IDE, open it from the **…** menu at the top of the agent panel → **MCP Servers** → **Manage MCP Servers** → **View raw config**. In the app it is under **Customizations → Installed → MCP Servers**, and in the CLI under `/mcp`.
+
+```json
+{
+  "mcpServers": {
+    "plewtus": {
+      "command": "/absolute/path/to/Plewtus/backend/bin/plewtus-mcp",
+      "env": {
+        "PLEWTUS_CACHE_ENABLED": "true",
+        "PLEWTUS_CACHE_TTL_SECONDS": "600"
+      }
+    }
+  }
+}
 ```
-The tools appear as `mcp__plewtus__search` and `mcp__plewtus__extract`. Start a new session after editing; existing sessions keep the tool list they started with.
+
+To use a running server instead, replace `command` and `env` with `"serverUrl": "https://your-plewtus-host/mcp"`, and add `"headers": { "Authorization": "Bearer YOUR_API_KEY" }` if the endpoint needs a key. Antigravity speaks Streamable HTTP, which `/mcp` serves; it does not support the older `httpUrl` field or the HTTP+SSE transport.
+
+Restart the server from the MCP Servers list after editing. By default Antigravity loads MCP tools lazily (the agent calls them through its built-in `call_mcp_tool`) and asks before running one unless a permission rule allows it; set a tool to `"eager": true` to register it directly as `mcp_plewtus_<tool>`. Its default timeouts (5 minutes to connect, 3 per tool call) cover a sleeping host's cold start.
 
 ---
 

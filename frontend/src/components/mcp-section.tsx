@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CodePanel, type CodeLanguage } from "./ui/code-panel";
 import { SectionHeader } from "./ui/section-header";
 
-type McpClientTab = "remote" | "claude" | "cursor" | "codex" | "deepseek" | "cli";
+type McpClientTab = "remote" | "claude" | "cursor" | "codex" | "antigravity" | "cli";
 
 /**
  * The backend's public /mcp URL (Streamable HTTP). Set at build time; it is a
@@ -24,6 +24,9 @@ claude mcp add --transport http plewtus ${MCP_URL}
 
 # Cursor: .cursor/mcp.json
 #   { "mcpServers": { "plewtus": { "url": "${MCP_URL}" } } }
+
+# Antigravity: ~/.gemini/config/mcp_config.json
+#   { "mcpServers": { "plewtus": { "serverUrl": "${MCP_URL}" } } }
 
 # Claude (web or desktop): Settings → Connectors →
 #   Add custom connector, then paste the URL above`,
@@ -58,17 +61,16 @@ claude mcp add --transport http plewtus ${MCP_URL}
 [mcp_servers.plewtus]
 command = "/path/to/backend/bin/plewtus-mcp"`,
   },
-  deepseek: {
-    label: "DeepSeek Harness",
-    language: "yaml",
-    code: `# ~/.dsh/profiles/<profile>/cordis.patch.yml
-- insert:
-    - id: mcp-plewtus
-      name: "@deepseek-ai/dsh-mcp-client"
-      config:
-        serverName: plewtus
-        transport: stdio
-        command: "/path/to/backend/bin/plewtus-mcp"`,
+  antigravity: {
+    label: "Antigravity",
+    language: "json",
+    code: `{
+  "mcpServers": {
+    "plewtus": {
+      "command": "/path/to/backend/bin/plewtus-mcp"
+    }
+  }
+}`,
   },
   cli: {
     label: "Terminal",
@@ -79,7 +81,7 @@ go build -o bin/ ./cmd/...
   },
 };
 
-const TAB_ORDER: McpClientTab[] = ["remote", "claude", "cursor", "codex", "deepseek", "cli"];
+const TAB_ORDER: McpClientTab[] = ["remote", "claude", "cursor", "codex", "antigravity", "cli"];
 
 const TOOLS = [
   { name: "search", body: "Search the web and get ranked, deduplicated results." },
@@ -101,7 +103,7 @@ export function McpSection() {
       <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
         <div className="flex flex-col gap-10">
           <SectionHeader eyebrow="MCP server" title="Give your agent the web">
-            Connect Claude, Cursor or any MCP client by URL, or run Plewtus locally for Codex, DeepSeek Harness and other
+            Connect Claude, Cursor or any MCP client by URL, or run Plewtus locally for Codex, Antigravity and other
             stdio clients. Your agent gets five tools.
           </SectionHeader>
 

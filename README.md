@@ -28,7 +28,7 @@
 - **Consensus ranking** — Deduplicates by canonical URL, removes off-topic results (including decoy result pages some engines serve to bots), then ranks with Reciprocal Rank Fusion ($k=60$): agreement between engines decides the order, and query relevance only separates near-ties.
 - **On-The-Fly Web Extraction** — Automatically strips boilerplate, adverts, and scripts, converting target web pages into clean Markdown, Highlights, or plain text.
 - **Whole-Page Scraping & Crawling** — Give it a URL and get the whole page as Markdown with its metadata; or crawl a site (following links and the sitemap, obeying robots.txt) as a background job, or list its URLs.
-- **Native Model Context Protocol (MCP)** — Connect Claude, Cursor and other MCP clients to a running server by URL (Streamable HTTP at `/mcp`, nothing to install), or run it locally over stdio for ChatGPT Desktop, OpenAI Codex CLI, Claude Desktop, Cursor, and local LLM harnesses (DeepSeek Harness, Ollama).
+- **Native Model Context Protocol (MCP)** — Connect Claude, Cursor, Antigravity and other MCP clients to a running server by URL (Streamable HTTP at `/mcp`, nothing to install), or run it locally over stdio for ChatGPT Desktop, OpenAI Codex CLI, Claude Desktop, Cursor, Google Antigravity, and local LLM harnesses such as Ollama.
 - **Production-Grade Reliability** — Full SSRF protection (loopback and private IP blocking), thread-safe in-memory TTL caching, token bucket rate limits, and zero external database dependencies.
 
 ---
@@ -137,6 +137,7 @@ claude mcp add --transport http plewtus https://your-plewtus-host/mcp
 ```
 
 - **Cursor:** add `{ "mcpServers": { "plewtus": { "url": "https://your-plewtus-host/mcp" } } }` to `.cursor/mcp.json`.
+- **Google Antigravity:** add `{ "mcpServers": { "plewtus": { "serverUrl": "https://your-plewtus-host/mcp" } } }` to `~/.gemini/config/mcp_config.json`.
 - **Claude (web or desktop):** Settings → Connectors → Add custom connector, and paste the URL.
 
 Anonymous tool calls are rate limited (5 per minute and 50 per day per client by default); API keys work as for `/search`. If `PLEWTUS_AUTH_REQUIRED=true`, `/mcp` needs a key too unless `PLEWTUS_MCP_AUTH_REQUIRED=false`. See [backend/docs/MCP.md](backend/docs/MCP.md#remote-server-streamable-http-no-install).
@@ -197,18 +198,22 @@ Add to your workspace `.cursor/mcp.json` or MCP Extension config:
 }
 ```
 
-### 5. DeepSeek Harness (`cordis.patch.yml`)
-Add to `~/.dsh/profiles/<profile>/cordis.patch.yml`. New plugins must go under `- insert:`; a bare `- id:` entry only overrides a plugin that already exists, so the harness would ignore it and print a warning.
-```yaml
-- insert:
-    - id: mcp-plewtus
-      name: "@deepseek-ai/dsh-mcp-client"
-      config:
-        serverName: plewtus
-        transport: stdio
-        command: "/absolute/path/to/Plewtus/backend/bin/plewtus-mcp"
+### 5. Google Antigravity (`mcp_config.json`)
+Add to `~/.gemini/config/mcp_config.json` for every project, or to `.agents/mcp_config.json` in one workspace. The Antigravity app, IDE and CLI share these files. In the IDE, open it from the **…** menu at the top of the agent panel → **MCP Servers** → **Manage MCP Servers** → **View raw config**.
+```json
+{
+  "mcpServers": {
+    "plewtus": {
+      "command": "/absolute/path/to/Plewtus/backend/bin/plewtus-mcp",
+      "env": {
+        "PLEWTUS_CACHE_ENABLED": "true",
+        "PLEWTUS_CACHE_TTL_SECONDS": "600"
+      }
+    }
+  }
+}
 ```
-The tools appear as `mcp__plewtus__search`, `mcp__plewtus__extract`, `mcp__plewtus__scrape`, `mcp__plewtus__crawl` and `mcp__plewtus__map`. Start a new session after editing; existing sessions keep the tool list they started with.
+To use a running server instead, replace `command` and `env` with `"serverUrl": "https://your-plewtus-host/mcp"` (add `"headers": { "Authorization": "Bearer YOUR_API_KEY" }` if the endpoint needs a key). Restart the server from the MCP Servers list after editing. Antigravity loads MCP tools lazily by default and asks before running one unless you allow it.
 
 ### Available MCP Tools
 - **`search`**: Multi-engine search with provider selection, freshness and domain filters, and optional extraction of the top pages (`markdown`, `highlights`, `text`, `metadata`). Returns a compact text listing by default, or full JSON with `format: "json"`.
