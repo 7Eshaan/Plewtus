@@ -7,6 +7,10 @@ import (
 	"time"
 )
 
+// DefaultHost is the interface the HTTP server binds when neither PLEWTUS_HOST
+// nor HOST is set.
+const DefaultHost = "127.0.0.1"
+
 // Config holds all configuration options for Plewtus.
 type Config struct {
 	Host                    string
@@ -81,7 +85,9 @@ func Load() *Config {
 	_ = loadDotEnv(getEnv("PLEWTUS_ENV_FILE", ".env"))
 	l := &loader{}
 	cfg := &Config{
-		Host:             getEnv("PLEWTUS_HOST", getEnv("HOST", "0.0.0.0")),
+		// Loopback by default, so a server started on a laptop is not reachable
+		// from the network; the Docker image sets PLEWTUS_HOST=0.0.0.0.
+		Host:             getEnv("PLEWTUS_HOST", getEnv("HOST", DefaultHost)),
 		Port:             l.port(),
 		Env:              getEnv("PLEWTUS_ENV", getEnv("ENV", "development")),
 		LogLevel:         getEnv("PLEWTUS_LOG_LEVEL", getEnv("LOG_LEVEL", "info")),

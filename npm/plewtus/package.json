@@ -1,0 +1,31 @@
+{
+  "name": "plewtus",
+  "version": "0.0.0",
+  "description": "Federated metasearch and page extraction for AI agents: an MCP server and HTTP API in one binary (npx -y plewtus@1 mcp).",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "search",
+    "metasearch",
+    "scraping",
+    "ai-agents"
+  ],
+  "homepage": "https://github.com/7Eshaan/Plewtus#readme",
+  "bugs": "https://github.com/7Eshaan/Plewtus/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/7Eshaan/Plewtus.git",
+    "directory": "npm/plewtus"
+  },
+  "license": "MIT",
+  "bin": {
+    "plewtus": "plewtus.js"
+  },
+  "files": [
+    "plewtus.js"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {}
+}

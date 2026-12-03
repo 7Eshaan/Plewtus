@@ -1,0 +1,112 @@
+# GoReleaser (OSS, v2) builds the release binaries, archives, checksums and
+# the Homebrew cask. Run by .github/workflows/release.yml when a v* tag is
+# pushed; check it locally with `goreleaser check` and try it with
+# `goreleaser release --snapshot --clean` (writes dist/ only).
+version: 2
+
+project_name: plewtus
+
+builds:
+  - id: plewtus
+    dir: backend
+    main: ./cmd/plewtus
+    binary: plewtus
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+    flags:
+      - -trimpath
+    # The tag sets config.Version (v1.2.3 -> 1.2.3), as the Dockerfile's
+    # VERSION build arg does.
+    ldflags:
+      - -s -w
+      - -X plewtus/internal/config.Version={{ .Version }}
+      - -X plewtus/internal/config.commit={{ .ShortCommit }}
+    # Same inputs, same bytes: the smoke-tested build matches the released one.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: plewtus
+    ids: [plewtus]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    # Only the binary and these two files; never .env files or example keys.
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  # A valid npm prerelease version, so snapshot builds can be packed too.
+  version_template: "{{ incpatch .Version }}-snapshot.g{{ .ShortCommit }}"
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+release:
+  github:
+    owner: 7Eshaan
+    name: Plewtus
+  prerelease: auto
+  footer: |
+    **Install**
+
+    ```bash
+    npx -y plewtus@{{ .Major }} mcp                       # MCP server over stdio (Node 18+)
+    brew install 7eshaan/tap/plewtus                    # macOS and Linux
+    docker run --rm -p 8080:8080 ghcr.io/7eshaan/plewtus:{{ .Version }}
+    ```
+
+    Or download an archive below and check it against `checksums.txt`.
+
+# Homebrew cask in 7Eshaan/homebrew-tap (Casks/plewtus.rb):
+#   brew install 7eshaan/tap/plewtus
+# A cask rather than a formula: GoReleaser deprecated `brews` (formulas) in
+# v2.10 in favour of `homebrew_casks`. The cask covers macOS and Linux
+# (Homebrew on Linux), on arm64 and x64. The upload is skipped while
+# HOMEBREW_TAP_GITHUB_TOKEN is empty (no tap yet) and for prereleases.
+homebrew_casks:
+  - name: plewtus
+    ids: [plewtus]
+    binaries: [plewtus]
+    homepage: https://github.com/7Eshaan/Plewtus
+    description: Federated metasearch and page extraction for AI agents, with an MCP server
+    # pdftotext, used to read PDF results.
+    dependencies:
+      - formula: poppler
+    caveats: |
+      Run the MCP server over stdio with:   plewtus mcp
+      Run the HTTP search API with:         plewtus serve
+    # The binaries are not notarized; without this, macOS refuses to run one
+    # that Homebrew downloaded.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/plewtus"]
+          end
+    repository:
+      owner: 7Eshaan
+      name: homebrew-tap
+      branch: main
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    commit_author:
+      name: goreleaserbot
+      email: bot@goreleaser.com
+    commit_msg_template: "plewtus {{ .Tag }}"
+    skip_upload: '{{ if eq (index .Env "HOMEBREW_TAP_GITHUB_TOKEN") "" }}true{{ else }}auto{{ end }}'
