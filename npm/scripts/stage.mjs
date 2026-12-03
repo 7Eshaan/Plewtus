@@ -15,7 +15,7 @@
 //                       platform); the launcher then lists only those.
 //
 // Usage: node npm/scripts/stage.mjs --artifacts dist
-//        node npm/scripts/stage.mjs --release v1.0.0
+//        node npm/scripts/stage.mjs --release v0.1.0
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

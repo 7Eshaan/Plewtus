@@ -10,8 +10,8 @@
 //                     would get them) and test through the launcher and npx.
 //   --version <x>     the version the binary must report (required)
 //
-// Usage: node npm/scripts/smoke.mjs --version 1.2.3 --binary dist/.../plewtus
-//        node npm/scripts/smoke.mjs --version 1.2.3 --npm npm/dist
+// Usage: node npm/scripts/smoke.mjs --version 0.1.0 --binary dist/.../plewtus
+//        node npm/scripts/smoke.mjs --version 0.1.0 --npm npm/dist
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

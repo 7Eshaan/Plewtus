@@ -28,7 +28,7 @@
 - **Consensus ranking** — Deduplicates by canonical URL, removes off-topic results (including decoy result pages some engines serve to bots), then ranks with Reciprocal Rank Fusion ($k=60$): agreement between engines decides the order, and query relevance only separates near-ties.
 - **On-The-Fly Web Extraction** — Automatically strips boilerplate, adverts, and scripts, converting target web pages into clean Markdown, Highlights, or plain text.
 - **Whole-Page Scraping & Crawling** — Give it a URL and get the whole page as Markdown with its metadata; or crawl a site (following links and the sitemap, obeying robots.txt) as a background job, or list its URLs.
-- **Native Model Context Protocol (MCP)** — Connect Claude, Cursor, Antigravity and other MCP clients to a running server by URL (Streamable HTTP at `/mcp`, nothing to install), or run it locally over stdio with `npx -y plewtus@1 mcp` for ChatGPT Desktop, OpenAI Codex CLI, Claude Desktop, Cursor, Google Antigravity, and local LLM harnesses such as Ollama.
+- **Native Model Context Protocol (MCP)** — Connect Claude, Cursor, Antigravity and other MCP clients to a running server by URL (Streamable HTTP at `/mcp`, nothing to install), or run it locally over stdio with `npx -y plewtus mcp` for ChatGPT Desktop, OpenAI Codex CLI, Claude Desktop, Cursor, Google Antigravity, and local LLM harnesses such as Ollama.
 - **Production-Grade Reliability** — Full SSRF protection (loopback and private IP blocking), thread-safe in-memory TTL caching, token bucket rate limits, and zero external database dependencies.
 
 ---
@@ -84,9 +84,9 @@ flowchart TD
 
 | Route | Command | Gives you |
 | :--- | :--- | :--- |
-| **npx** (Node 18+) | `npx -y plewtus@1 mcp` | The MCP server for any stdio MCP client, nothing else to install |
+| **npx** (Node 18+) | `npx -y plewtus mcp` | The MCP server for any stdio MCP client, nothing else to install |
 | **Homebrew** (macOS, Linux) | `brew install 7eshaan/tap/plewtus` | The `plewtus` binary, plus Poppler for reading PDFs |
-| **Docker** | `docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/7eshaan/plewtus:1` | The HTTP API and remote MCP endpoint on port 8080 |
+| **Docker** | `docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/7eshaan/plewtus:latest` | The HTTP API and remote MCP endpoint on port 8080 |
 | **Binary** | [GitHub Releases](https://github.com/7Eshaan/Plewtus/releases) | Archives for macOS, Linux (x64, arm64) and Windows (x64), with `checksums.txt` |
 
 The `plewtus` binary has three commands: `plewtus serve` (the default) runs the HTTP API, `plewtus mcp` runs the MCP server over stdio, and `plewtus version` prints the version. Reading PDFs needs Poppler's `pdftotext` on the `PATH` (Homebrew and the Docker image include it).
@@ -164,20 +164,20 @@ Anonymous tool calls are rate limited (5 per minute and 50 per day per client by
 
 ### Local: run it with npx
 
-Every client below launches `npx -y plewtus@1 mcp`, which downloads the prebuilt binary for your platform on first use (Node 18+). `@1` keeps you on the newest 1.x release. If you installed with Homebrew or downloaded a binary, use `plewtus` as the command and `["mcp"]` as the arguments instead; with Docker, `docker` and `["run", "-i", "--rm", "ghcr.io/7eshaan/plewtus:1", "mcp"]`.
+Every client below launches `npx -y plewtus mcp`, which downloads the prebuilt binary for your platform on first use (Node 18+). If you installed with Homebrew or downloaded a binary, use `plewtus` as the command and `["mcp"]` as the arguments instead; with Docker, `docker` and `["run", "-i", "--rm", "ghcr.io/7eshaan/plewtus:latest", "mcp"]`.
 
-> On Windows, clients that cannot start `npx` directly need `"command": "cmd"` and `"args": ["/c", "npx", "-y", "plewtus@1", "mcp"]`.
+> On Windows, clients that cannot start `npx` directly need `"command": "cmd"` and `"args": ["/c", "npx", "-y", "plewtus", "mcp"]`.
 
 ### 1. Claude Code
 ```bash
-claude mcp add plewtus -- npx -y plewtus@1 mcp
+claude mcp add plewtus -- npx -y plewtus mcp
 ```
 
 ### 2. ChatGPT Desktop (GUI)
 Under **Settings → MCP Servers → Connect to a custom MCP**:
 - **Name:** `plewtus`
 - **Type:** `STDIO`
-- **Command to launch:** `npx -y plewtus@1 mcp`
+- **Command to launch:** `npx -y plewtus mcp`
 
 ### 3. OpenAI Codex / ChatGPT CLI (`~/.codex/config.toml`)
 Add to `~/.codex/config.toml`:
@@ -185,7 +185,7 @@ Add to `~/.codex/config.toml`:
 [mcp_servers.plewtus]
 enabled = true
 command = "npx"
-args = ["-y", "plewtus@1", "mcp"]
+args = ["-y", "plewtus", "mcp"]
 
 [mcp_servers.plewtus.env]
 PLEWTUS_CACHE_ENABLED = "true"
@@ -199,7 +199,7 @@ Add to your `claude_desktop_config.json`:
   "mcpServers": {
     "plewtus": {
       "command": "npx",
-      "args": ["-y", "plewtus@1", "mcp"],
+      "args": ["-y", "plewtus", "mcp"],
       "env": {
         "PLEWTUS_CACHE_ENABLED": "true",
         "PLEWTUS_CACHE_TTL_SECONDS": "600"
@@ -216,7 +216,7 @@ Add to your workspace `.cursor/mcp.json` or MCP Extension config:
   "mcpServers": {
     "plewtus": {
       "command": "npx",
-      "args": ["-y", "plewtus@1", "mcp"]
+      "args": ["-y", "plewtus", "mcp"]
     }
   }
 }
@@ -229,7 +229,7 @@ Add to `~/.gemini/config/mcp_config.json` for every project, or to `.agents/mcp_
   "mcpServers": {
     "plewtus": {
       "command": "npx",
-      "args": ["-y", "plewtus@1", "mcp"],
+      "args": ["-y", "plewtus", "mcp"],
       "env": {
         "PLEWTUS_CACHE_ENABLED": "true",
         "PLEWTUS_CACHE_TTL_SECONDS": "600"

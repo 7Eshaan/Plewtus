@@ -38,7 +38,7 @@ claude mcp add --transport http plewtus ${MCP_URL}
   "mcpServers": {
     "plewtus": {
       "command": "npx",
-      "args": ["-y", "plewtus@1", "mcp"]
+      "args": ["-y", "plewtus", "mcp"]
     }
   }
 }`,
@@ -50,7 +50,7 @@ claude mcp add --transport http plewtus ${MCP_URL}
   "mcpServers": {
     "plewtus": {
       "command": "npx",
-      "args": ["-y", "plewtus@1", "mcp"]
+      "args": ["-y", "plewtus", "mcp"]
     }
   }
 }`,
@@ -61,7 +61,7 @@ claude mcp add --transport http plewtus ${MCP_URL}
     code: `# ~/.codex/config.toml
 [mcp_servers.plewtus]
 command = "npx"
-args = ["-y", "plewtus@1", "mcp"]`,
+args = ["-y", "plewtus", "mcp"]`,
   },
   antigravity: {
     label: "Antigravity",
@@ -70,7 +70,7 @@ args = ["-y", "plewtus@1", "mcp"]`,
   "mcpServers": {
     "plewtus": {
       "command": "npx",
-      "args": ["-y", "plewtus@1", "mcp"]
+      "args": ["-y", "plewtus", "mcp"]
     }
   }
 }`,
@@ -79,13 +79,13 @@ args = ["-y", "plewtus@1", "mcp"]`,
     label: "Terminal",
     language: "bash",
     code: `# Start the stdio server (Node 18+)
-npx -y plewtus@1 mcp
+npx -y plewtus mcp
 
 # Or install the binary, then run: plewtus mcp
 brew install 7eshaan/tap/plewtus
 
 # Or run the HTTP API and /mcp endpoint in Docker
-docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/7eshaan/plewtus:1`,
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/7eshaan/plewtus:latest`,
   },
 };
 
@@ -112,7 +112,7 @@ export function McpSection() {
         <div className="flex flex-col gap-10">
           <SectionHeader eyebrow="MCP server" title="Give your agent the web">
             Connect Claude, Cursor or any MCP client by URL, or run Plewtus locally with{" "}
-            <code className="font-mono">npx -y plewtus@1 mcp</code> for Codex, Antigravity and other stdio clients. Your
+            <code className="font-mono">npx -y plewtus mcp</code> for Codex, Antigravity and other stdio clients. Your
             agent gets five tools.
           </SectionHeader>
 

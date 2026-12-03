@@ -60,13 +60,13 @@ In Claude (web or desktop), add it under **Settings → Connectors → Add custo
 
 | Route | Command for MCP clients |
 | :--- | :--- |
-| **npx** (Node 18+; downloads the prebuilt binary for your platform on first use) | `npx -y plewtus@1 mcp` |
+| **npx** (Node 18+; downloads the prebuilt binary for your platform on first use) | `npx -y plewtus mcp` |
 | **Homebrew** (`brew install 7eshaan/tap/plewtus`) | `plewtus mcp` |
-| **Docker** | `docker run -i --rm ghcr.io/7eshaan/plewtus:1 mcp` |
+| **Docker** | `docker run -i --rm ghcr.io/7eshaan/plewtus:latest mcp` |
 | **Release archive** ([GitHub Releases](https://github.com/7Eshaan/Plewtus/releases)) | `/path/to/plewtus mcp` |
 | **From source** (`go build -o bin/plewtus ./cmd/plewtus` in `backend/`) | `/absolute/path/to/Plewtus/backend/bin/plewtus mcp` |
 
-`@1` follows the newest 1.x release. The examples below use npx; for the other routes, replace `"command"` and `"args"` with the command and arguments above (for example `"command": "plewtus", "args": ["mcp"]`). On Windows, clients that cannot start `npx` directly need `"command": "cmd"` and `"args": ["/c", "npx", "-y", "plewtus@1", "mcp"]`.
+The examples below use npx; for the other routes, replace `"command"` and `"args"` with the command and arguments above (for example `"command": "plewtus", "args": ["mcp"]`). On Windows, clients that cannot start `npx` directly need `"command": "cmd"` and `"args": ["/c", "npx", "-y", "plewtus", "mcp"]`.
 
 `backend/cmd/plewtus-mcp` (a binary that only runs the stdio server) still builds for existing setups, but releases ship the single `plewtus` binary.
 
@@ -85,7 +85,7 @@ In Claude (web or desktop), add it under **Settings → Connectors → Add custo
 ### 0. Claude Code
 
 ```bash
-claude mcp add plewtus -- npx -y plewtus@1 mcp
+claude mcp add plewtus -- npx -y plewtus mcp
 ```
 
 ### 1. OpenAI Codex / ChatGPT CLI (`~/.codex/config.toml`)
@@ -96,7 +96,7 @@ Add to `~/.codex/config.toml`:
 [mcp_servers.plewtus]
 enabled = true
 command = "npx"
-args = ["-y", "plewtus@1", "mcp"]
+args = ["-y", "plewtus", "mcp"]
 
 [mcp_servers.plewtus.env]
 PLEWTUS_CACHE_ENABLED = "true"
@@ -108,7 +108,7 @@ PLEWTUS_CACHE_TTL_SECONDS = "600"
 Navigate to **Settings → MCP Servers → Connect to a custom MCP**:
 - **Name:** `plewtus`
 - **Type:** `STDIO`
-- **Command to launch:** `npx -y plewtus@1 mcp`
+- **Command to launch:** `npx -y plewtus mcp`
 
 ### 3. Claude Desktop
 
@@ -123,7 +123,7 @@ Add Plewtus to your `claude_desktop_config.json`:
   "mcpServers": {
     "plewtus": {
       "command": "npx",
-      "args": ["-y", "plewtus@1", "mcp"],
+      "args": ["-y", "plewtus", "mcp"],
       "env": {
         "PLEWTUS_CACHE_ENABLED": "true",
         "PLEWTUS_CACHE_TTL_SECONDS": "600"
@@ -142,7 +142,7 @@ Add to your MCP settings:
   "mcpServers": {
     "plewtus": {
       "command": "npx",
-      "args": ["-y", "plewtus@1", "mcp"]
+      "args": ["-y", "plewtus", "mcp"]
     }
   }
 }
@@ -162,7 +162,7 @@ In the IDE, open it from the **…** menu at the top of the agent panel → **MC
   "mcpServers": {
     "plewtus": {
       "command": "npx",
-      "args": ["-y", "plewtus@1", "mcp"],
+      "args": ["-y", "plewtus", "mcp"],
       "env": {
         "PLEWTUS_CACHE_ENABLED": "true",
         "PLEWTUS_CACHE_TTL_SECONDS": "600"

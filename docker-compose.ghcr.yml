@@ -8,11 +8,12 @@
 #
 # Both ports are published on 127.0.0.1 only. To serve other machines, set
 # PLEWTUS_BIND=0.0.0.0 in .env (and put TLS in front of them).
-# PLEWTUS_VERSION picks the image tag: 1 (default, newest 1.x), 1.2 or 1.2.3.
+# PLEWTUS_VERSION picks the image tag: latest (default, newest release), a
+# minor line such as 0.1, or an exact version such as 0.1.0.
 # To build from a clone instead, use docker-compose.yml.
 services:
   backend:
-    image: ghcr.io/7eshaan/plewtus:${PLEWTUS_VERSION:-1}
+    image: ghcr.io/7eshaan/plewtus:${PLEWTUS_VERSION:-latest}
     environment:
       PORT: "8080"
       PLEWTUS_API_KEYS: "${PLEWTUS_API_KEY:?Set PLEWTUS_API_KEY in .env, for example: openssl rand -hex 32}:pro"
@@ -22,7 +23,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: ghcr.io/7eshaan/plewtus-frontend:${PLEWTUS_VERSION:-1}
+    image: ghcr.io/7eshaan/plewtus-frontend:${PLEWTUS_VERSION:-latest}
     environment:
       PLEWTUS_BACKEND_URL: http://backend:8080
       PLEWTUS_API_KEY: "${PLEWTUS_API_KEY:?Set PLEWTUS_API_KEY in .env, for example: openssl rand -hex 32}"

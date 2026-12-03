@@ -67,7 +67,7 @@ release:
     **Install**
 
     ```bash
-    npx -y plewtus@{{ .Major }} mcp                       # MCP server over stdio (Node 18+)
+    npx -y plewtus mcp                                  # MCP server over stdio (Node 18+)
     brew install 7eshaan/tap/plewtus                    # macOS and Linux
     docker run --rm -p 8080:8080 ghcr.io/7eshaan/plewtus:{{ .Version }}
     ```

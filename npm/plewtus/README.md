@@ -13,7 +13,7 @@ Add it to any MCP client that launches stdio servers:
   "mcpServers": {
     "plewtus": {
       "command": "npx",
-      "args": ["-y", "plewtus@1", "mcp"]
+      "args": ["-y", "plewtus", "mcp"]
     }
   }
 }
@@ -21,7 +21,7 @@ Add it to any MCP client that launches stdio servers:
 
 ```bash
 # Claude Code
-claude mcp add plewtus -- npx -y plewtus@1 mcp
+claude mcp add plewtus -- npx -y plewtus mcp
 ```
 
 Your agent gets five tools: `search`, `extract`, `scrape`, `crawl` and `map`.
@@ -29,8 +29,8 @@ Your agent gets five tools: `search`, `extract`, `scrape`, `crawl` and `map`.
 ## HTTP API
 
 ```bash
-npx -y plewtus@1 serve          # http://127.0.0.1:8080
-npx -y plewtus@1 version
+npx -y plewtus serve          # http://127.0.0.1:8080
+npx -y plewtus version
 ```
 
 Configuration is by `PLEWTUS_*` environment variables (pass them in the MCP client's `env` block). Reading PDFs needs Poppler's `pdftotext` on the `PATH`.
