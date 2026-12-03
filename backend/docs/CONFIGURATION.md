@@ -6,7 +6,7 @@ For local development, Plewtus also reads an optional `.env` file from the worki
 
 **Startup checks.** A value that cannot be used (not a number, below its minimum, an invalid port, a boolean other than `true/false/1/0/yes/no/on/off`, an unknown log level, a malformed `PLEWTUS_TRUSTED_PROXIES` entry, an unknown key tier) falls back to its default and is logged as a warning that names the variable. API keys copied from this repository's examples (such as `pro_live_agent123` or `free_demo_key`) are logged as a `SECURITY` warning, since anyone can use them. An unknown engine in `PLEWTUS_DEFAULT_PROVIDERS` is logged as an error, because every search that uses the defaults would be rejected.
 
-**Build metadata.** `/health` reports `version` and, when known, `commit`. Set them at build time with `-ldflags "-X plewtus/internal/config.Version=1.2.3 -X plewtus/internal/config.commit=<sha>"` (the Dockerfile takes `VERSION` and `COMMIT` build args, and docker compose passes `PLEWTUS_COMMIT`). Otherwise the git revision embedded by `go build` is used, then `PLEWTUS_COMMIT` or Render's `RENDER_GIT_COMMIT` from the environment.
+**Build metadata.** `/health`, the MCP server and `plewtus version` report `version` (`dev` unless set; release builds take it from the git tag) and, when known, `commit`. Set them at build time with `-ldflags "-X plewtus/internal/config.Version=1.2.3 -X plewtus/internal/config.commit=<sha>"` (the Dockerfile takes `VERSION` and `COMMIT` build args, and docker compose passes `PLEWTUS_COMMIT`). Otherwise the git revision embedded by `go build` is used, then `PLEWTUS_COMMIT` or Render's `RENDER_GIT_COMMIT` from the environment.
 
 ---
 
@@ -14,7 +14,7 @@ For local development, Plewtus also reads an optional `.env` file from the worki
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `PLEWTUS_HOST` | `string` | `0.0.0.0` | IP interface to bind HTTP server. |
+| `PLEWTUS_HOST` (or `HOST`) | `string` | `127.0.0.1` | IP interface to bind the HTTP server. The default accepts connections from this machine only; set `0.0.0.0` to serve the network (the Docker image already does). |
 | `PLEWTUS_PORT` | `integer` | `8080` | Port to listen on. |
 | `PLEWTUS_ENV` | `string` | `development` | Environment mode (`development` or `production`). In production, logs format as JSON. |
 | `PLEWTUS_LOG_LEVEL` | `string` | `info` | Logging verbosity (`debug`, `info`, `warn`, `error`). |

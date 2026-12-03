@@ -1,15 +1,19 @@
-FROM golang:1.27.3-alpine AS build
+# The build stage runs on the builder's own platform and cross-compiles, so
+# multi-platform images (linux/amd64, linux/arm64) build without emulation.
+FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine AS build
 
 WORKDIR /src
 RUN apk add --no-cache ca-certificates
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-# Optional build metadata reported by /health (.git is not in the build context):
+# Optional build metadata reported by /health and `plewtus version` (.git is not in the build context):
 #   docker build --build-arg VERSION=1.2.3 --build-arg COMMIT=$(git rev-parse --short=12 HEAD) .
 ARG VERSION=""
 ARG COMMIT=""
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
+ARG TARGETOS=linux
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags="-s -w ${VERSION:+-X plewtus/internal/config.Version=$VERSION} ${COMMIT:+-X plewtus/internal/config.commit=$COMMIT}" \
     -o /out/plewtus ./cmd/plewtus
 

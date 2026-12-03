@@ -10,9 +10,11 @@ import (
 	"time"
 )
 
-// Version is the release version reported by /health and the MCP server.
-// Builds can set it with -ldflags "-X plewtus/internal/config.Version=1.2.3".
-var Version = "0.1.0"
+// Version is the release version reported by /health, the MCP server and
+// `plewtus version`. Release builds set it from the git tag (v1.2.3 -> 1.2.3)
+// with -ldflags "-X plewtus/internal/config.Version=1.2.3" (see
+// .goreleaser.yaml and backend/Dockerfile); other builds report "dev".
+var Version = "dev"
 
 // commit can be set at build time with
 // -ldflags "-X plewtus/internal/config.commit=<sha>".

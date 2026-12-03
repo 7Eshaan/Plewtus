@@ -1,0 +1,204 @@
+name: Release
+
+# Push a tag such as v1.2.3 to release. The tag sets the version everywhere:
+# the binaries (config.Version), the npm packages and the image tags.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GORELEASER_VERSION: "~> v2"
+
+jobs:
+  # Cross-compile every platform and archive it, without publishing anything.
+  build:
+    name: Build binaries
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Version from tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: ${{ env.GORELEASER_VERSION }}
+          args: release --clean --skip=publish,announce,validate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: |
+            dist/artifacts.json
+            dist/metadata.json
+            dist/plewtus_*/
+          retention-days: 7
+
+  # Run the packaged binary, directly and through the npm launcher, on each OS.
+  smoke:
+    name: Smoke test (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Stage npm packages
+        run: node npm/scripts/stage.mjs --artifacts dist --version ${{ needs.build.outputs.version }}
+      - name: Smoke test the binary
+        shell: bash
+        run: |
+          bin="$(node -e '
+            const a = require("./dist/artifacts.json").find((x) => x.type === "Binary"
+              && x.goos === ({ win32: "windows" }[process.platform] || process.platform)
+              && x.goarch === ({ x64: "amd64" }[process.arch] || process.arch));
+            console.log(a.path)')"
+          chmod +x "$bin"  # artifacts lose their mode bits
+          node npm/scripts/smoke.mjs --version ${{ needs.build.outputs.version }} --binary "$bin"
+      - name: Smoke test the npm packages
+        run: node npm/scripts/smoke.mjs --version ${{ needs.build.outputs.version }} --npm npm/dist
+
+  # GitHub release (archives + checksums.txt) and the Homebrew cask.
+  release:
+    name: GitHub release and Homebrew
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: ${{ env.GORELEASER_VERSION }}
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A token that can push to 7Eshaan/homebrew-tap; while it is unset
+          # the cask is written to dist/ only and not uploaded.
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-release
+          path: |
+            dist/artifacts.json
+            dist/metadata.json
+            dist/plewtus_*/
+          retention-days: 7
+
+  # npm: trusted publishing (OIDC), so no token is stored; npm adds provenance.
+  # Each package needs a trusted publisher on npmjs.com, which needs the
+  # package to exist: publish the first release by hand (see RELEASING.md).
+  npm:
+    name: Publish to npm
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist-release
+          path: dist
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Use npm 11.5.1 or later (trusted publishing)
+        run: npm install -g npm@^11.5.1 && npm --version
+      - name: Stage npm packages
+        run: node npm/scripts/stage.mjs --artifacts dist --version ${GITHUB_REF_NAME#v}
+      - name: Publish
+        run: node npm/scripts/publish.mjs
+
+  # Container images on GHCR for linux/amd64 and linux/arm64.
+  images:
+    name: Image (${{ matrix.image }})
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: plewtus
+            context: backend
+            description: Plewtus search API and MCP server
+          - image: plewtus-frontend
+            context: frontend
+            description: Plewtus web playground
+    steps:
+      - uses: actions/checkout@v7
+      - name: Image name (GHCR needs lowercase)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          # 1.2.3, 1.2 and 1; "latest" only for releases that are not prereleases.
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+          flavor: |
+            latest=auto
+          labels: |
+            org.opencontainers.image.description=${{ matrix.description }}
+            org.opencontainers.image.licenses=MIT
+          annotations: |
+            org.opencontainers.image.description=${{ matrix.description }}
+      - name: Short commit
+        run: echo "COMMIT=${GITHUB_SHA::12}" >> "$GITHUB_ENV"
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ env.COMMIT }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}

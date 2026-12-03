@@ -85,8 +85,8 @@ func TestHealthEndpoint(t *testing.T) {
 	if health.Status != "ok" {
 		t.Errorf("expected status 'ok', got %q", health.Status)
 	}
-	if health.Version != "0.1.0" {
-		t.Errorf("expected version '0.1.0', got %q", health.Version)
+	if health.Version != config.Version {
+		t.Errorf("expected version %q, got %q", config.Version, health.Version)
 	}
 }
 

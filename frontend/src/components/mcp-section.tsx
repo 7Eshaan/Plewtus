@@ -37,8 +37,8 @@ claude mcp add --transport http plewtus ${MCP_URL}
     code: `{
   "mcpServers": {
     "plewtus": {
-      "command": "/path/to/backend/bin/plewtus",
-      "args": ["mcp"]
+      "command": "npx",
+      "args": ["-y", "plewtus@1", "mcp"]
     }
   }
 }`,
@@ -49,7 +49,8 @@ claude mcp add --transport http plewtus ${MCP_URL}
     code: `{
   "mcpServers": {
     "plewtus": {
-      "command": "/path/to/backend/bin/plewtus-mcp"
+      "command": "npx",
+      "args": ["-y", "plewtus@1", "mcp"]
     }
   }
 }`,
@@ -59,7 +60,8 @@ claude mcp add --transport http plewtus ${MCP_URL}
     language: "toml",
     code: `# ~/.codex/config.toml
 [mcp_servers.plewtus]
-command = "/path/to/backend/bin/plewtus-mcp"`,
+command = "npx"
+args = ["-y", "plewtus@1", "mcp"]`,
   },
   antigravity: {
     label: "Antigravity",
@@ -67,7 +69,8 @@ command = "/path/to/backend/bin/plewtus-mcp"`,
     code: `{
   "mcpServers": {
     "plewtus": {
-      "command": "/path/to/backend/bin/plewtus-mcp"
+      "command": "npx",
+      "args": ["-y", "plewtus@1", "mcp"]
     }
   }
 }`,
@@ -75,9 +78,14 @@ command = "/path/to/backend/bin/plewtus-mcp"`,
   cli: {
     label: "Terminal",
     language: "bash",
-    code: `# Build, then start the stdio server
-go build -o bin/ ./cmd/...
-./bin/plewtus mcp`,
+    code: `# Start the stdio server (Node 18+)
+npx -y plewtus@1 mcp
+
+# Or install the binary, then run: plewtus mcp
+brew install 7eshaan/tap/plewtus
+
+# Or run the HTTP API and /mcp endpoint in Docker
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/7eshaan/plewtus:1`,
   },
 };
 
@@ -103,8 +111,9 @@ export function McpSection() {
       <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
         <div className="flex flex-col gap-10">
           <SectionHeader eyebrow="MCP server" title="Give your agent the web">
-            Connect Claude, Cursor or any MCP client by URL, or run Plewtus locally for Codex, Antigravity and other
-            stdio clients. Your agent gets five tools.
+            Connect Claude, Cursor or any MCP client by URL, or run Plewtus locally with{" "}
+            <code className="font-mono">npx -y plewtus@1 mcp</code> for Codex, Antigravity and other stdio clients. Your
+            agent gets five tools.
           </SectionHeader>
 
           <ul className="flex flex-col gap-3">

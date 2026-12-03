@@ -6,7 +6,7 @@ Plewtus includes a built-in [Model Context Protocol (MCP)](https://modelcontextp
 
 ## Remote Server (Streamable HTTP, no install)
 
-The HTTP server (`plewtus` / `plewtus serve`) also serves both tools at `POST /mcp`, using MCP's Streamable HTTP transport. Point any client that accepts a server URL at it:
+The HTTP server (`plewtus` / `plewtus serve`) also serves the tools at `POST /mcp`, using MCP's Streamable HTTP transport. Point any client that accepts a server URL at it:
 
 ```bash
 # Claude Code
@@ -56,29 +56,37 @@ In Claude (web or desktop), add it under **Settings → Connectors → Add custo
 
 ## Running the Local MCP Server (stdio)
 
-Plewtus can be launched as an MCP stdio server in two equivalent ways:
+`plewtus mcp` runs the MCP server over stdio. Get the binary any of these ways:
 
-1. **Subcommand on primary binary:**
-   ```bash
-   ./bin/plewtus mcp
-   ```
+| Route | Command for MCP clients |
+| :--- | :--- |
+| **npx** (Node 18+; downloads the prebuilt binary for your platform on first use) | `npx -y plewtus@1 mcp` |
+| **Homebrew** (`brew install 7eshaan/tap/plewtus`) | `plewtus mcp` |
+| **Docker** | `docker run -i --rm ghcr.io/7eshaan/plewtus:1 mcp` |
+| **Release archive** ([GitHub Releases](https://github.com/7Eshaan/Plewtus/releases)) | `/path/to/plewtus mcp` |
+| **From source** (`go build -o bin/plewtus ./cmd/plewtus` in `backend/`) | `/absolute/path/to/Plewtus/backend/bin/plewtus mcp` |
 
-2. **Dedicated MCP binary:**
-   ```bash
-   ./bin/plewtus-mcp
-   ```
+`@1` follows the newest 1.x release. The examples below use npx; for the other routes, replace `"command"` and `"args"` with the command and arguments above (for example `"command": "plewtus", "args": ["mcp"]`). On Windows, clients that cannot start `npx` directly need `"command": "cmd"` and `"args": ["/c", "npx", "-y", "plewtus@1", "mcp"]`.
+
+`backend/cmd/plewtus-mcp` (a binary that only runs the stdio server) still builds for existing setups, but releases ship the single `plewtus` binary.
 
 > [!NOTE]
-> All diagnostic logs in MCP mode are automatically routed to `stderr`. The `stdout` stream is strictly reserved for clean JSON-RPC 2.0 messages.
+> All diagnostic logs in MCP mode are automatically routed to `stderr`. The `stdout` stream is strictly reserved for clean JSON-RPC 2.0 messages. The npm launcher passes stdin, stdout and stderr straight to the binary, and forwards signals and the exit code.
 
 **Protocol details:** the protocol is implemented by the official [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk), so the server speaks every revision from `2024-11-05` to `2026-07-28` and the client chooses. The process exits promptly on `SIGINT`/`SIGTERM` or when stdin closes.
 
 > [!IMPORTANT]
-> MCP clients launch the compiled binary, not the source. After changing or pulling code, rebuild it: `go build -o bin/plewtus-mcp ./cmd/plewtus-mcp && go build -o bin/plewtus ./cmd/plewtus` (from `backend/`).
+> A source build is what MCP clients launch, not the source: after changing or pulling code, rebuild it with `go build -o bin/plewtus ./cmd/plewtus` (from `backend/`).
 
 ---
 
 ## Configuration for AI Clients
+
+### 0. Claude Code
+
+```bash
+claude mcp add plewtus -- npx -y plewtus@1 mcp
+```
 
 ### 1. OpenAI Codex / ChatGPT CLI (`~/.codex/config.toml`)
 
@@ -87,8 +95,8 @@ Add to `~/.codex/config.toml`:
 ```toml
 [mcp_servers.plewtus]
 enabled = true
-command = "/absolute/path/to/Plewtus/backend/bin/plewtus-mcp"
-cwd = "/absolute/path/to/Plewtus"
+command = "npx"
+args = ["-y", "plewtus@1", "mcp"]
 
 [mcp_servers.plewtus.env]
 PLEWTUS_CACHE_ENABLED = "true"
@@ -100,8 +108,7 @@ PLEWTUS_CACHE_TTL_SECONDS = "600"
 Navigate to **Settings → MCP Servers → Connect to a custom MCP**:
 - **Name:** `plewtus`
 - **Type:** `STDIO`
-- **Command to launch:** `/absolute/path/to/Plewtus/backend/bin/plewtus-mcp`
-- **Working directory:** `/absolute/path/to/Plewtus`
+- **Command to launch:** `npx -y plewtus@1 mcp`
 
 ### 3. Claude Desktop
 
@@ -115,8 +122,8 @@ Add Plewtus to your `claude_desktop_config.json`:
 {
   "mcpServers": {
     "plewtus": {
-      "command": "/absolute/path/to/Plewtus/backend/bin/plewtus",
-      "args": ["mcp"],
+      "command": "npx",
+      "args": ["-y", "plewtus@1", "mcp"],
       "env": {
         "PLEWTUS_CACHE_ENABLED": "true",
         "PLEWTUS_CACHE_TTL_SECONDS": "600"
@@ -134,7 +141,8 @@ Add to your MCP settings:
 {
   "mcpServers": {
     "plewtus": {
-      "command": "/absolute/path/to/Plewtus/backend/bin/plewtus-mcp"
+      "command": "npx",
+      "args": ["-y", "plewtus@1", "mcp"]
     }
   }
 }
@@ -153,7 +161,8 @@ In the IDE, open it from the **…** menu at the top of the agent panel → **MC
 {
   "mcpServers": {
     "plewtus": {
-      "command": "/absolute/path/to/Plewtus/backend/bin/plewtus-mcp",
+      "command": "npx",
+      "args": ["-y", "plewtus@1", "mcp"],
       "env": {
         "PLEWTUS_CACHE_ENABLED": "true",
         "PLEWTUS_CACHE_TTL_SECONDS": "600"
@@ -163,7 +172,7 @@ In the IDE, open it from the **…** menu at the top of the agent panel → **MC
 }
 ```
 
-To use a running server instead, replace `command` and `env` with `"serverUrl": "https://your-plewtus-host/mcp"`, and add `"headers": { "Authorization": "Bearer YOUR_API_KEY" }` if the endpoint needs a key. Antigravity speaks Streamable HTTP, which `/mcp` serves; it does not support the older `httpUrl` field or the HTTP+SSE transport.
+To use a running server instead, replace `command`, `args` and `env` with `"serverUrl": "https://your-plewtus-host/mcp"`, and add `"headers": { "Authorization": "Bearer YOUR_API_KEY" }` if the endpoint needs a key. Antigravity speaks Streamable HTTP, which `/mcp` serves; it does not support the older `httpUrl` field or the HTTP+SSE transport.
 
 Restart the server from the MCP Servers list after editing. By default Antigravity loads MCP tools lazily (the agent calls them through its built-in `call_mcp_tool`) and asks before running one unless a permission rule allows it; set a tool to `"eager": true` to register it directly as `mcp_plewtus_<tool>`. Its default timeouts (5 minutes to connect, 3 per tool call) cover a sleeping host's cold start.
 

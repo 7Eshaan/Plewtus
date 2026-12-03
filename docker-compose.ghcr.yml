@@ -1,0 +1,37 @@
+# Runs Plewtus from the published images; no clone or build needed:
+#
+#   curl -fsSLO https://raw.githubusercontent.com/7Eshaan/Plewtus/main/docker-compose.ghcr.yml
+#   echo "PLEWTUS_API_KEY=$(openssl rand -hex 32)" > .env
+#   docker compose -f docker-compose.ghcr.yml up -d
+#
+# Playground: http://localhost:3000   API: http://localhost:8080
+#
+# Both ports are published on 127.0.0.1 only. To serve other machines, set
+# PLEWTUS_BIND=0.0.0.0 in .env (and put TLS in front of them).
+# PLEWTUS_VERSION picks the image tag: 1 (default, newest 1.x), 1.2 or 1.2.3.
+# To build from a clone instead, use docker-compose.yml.
+services:
+  backend:
+    image: ghcr.io/7eshaan/plewtus:${PLEWTUS_VERSION:-1}
+    environment:
+      PORT: "8080"
+      PLEWTUS_API_KEYS: "${PLEWTUS_API_KEY:?Set PLEWTUS_API_KEY in .env, for example: openssl rand -hex 32}:pro"
+      PLEWTUS_AUTH_REQUIRED: "true"
+    ports:
+      - "${PLEWTUS_BIND:-127.0.0.1}:${BACKEND_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  frontend:
+    image: ghcr.io/7eshaan/plewtus-frontend:${PLEWTUS_VERSION:-1}
+    environment:
+      PLEWTUS_BACKEND_URL: http://backend:8080
+      PLEWTUS_API_KEY: "${PLEWTUS_API_KEY:?Set PLEWTUS_API_KEY in .env, for example: openssl rand -hex 32}"
+      PLEWTUS_RATE_LIMIT_PER_MINUTE: "${PLEWTUS_RATE_LIMIT_PER_MINUTE:-20}"
+      PLEWTUS_FAVICON_RATE_LIMIT_PER_MINUTE: "${PLEWTUS_FAVICON_RATE_LIMIT_PER_MINUTE:-300}"
+      PLEWTUS_TRUST_PROXY_HEADERS: "${PLEWTUS_TRUST_PROXY_HEADERS:-false}"
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${PLEWTUS_BIND:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
+    restart: unless-stopped

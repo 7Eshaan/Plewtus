@@ -1,12 +1,16 @@
-// Command plewtus runs the Plewtus HTTP search API, or the MCP stdio server
-// when invoked as `plewtus mcp`.
+// Command plewtus runs the Plewtus HTTP search API (`plewtus` or
+// `plewtus serve`), the MCP stdio server (`plewtus mcp`), or prints its
+// version (`plewtus version`).
 package main
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -17,21 +21,53 @@ import (
 	"plewtus/internal/server"
 )
 
+const usage = `Usage: plewtus [command]
+
+Commands:
+  serve     Run the HTTP search API (the default)
+  mcp       Run the MCP server over stdio, for MCP clients
+  version   Print the version and exit
+  help      Show this help
+
+Configuration comes from PLEWTUS_* environment variables (and a .env file in
+the working directory, if present). See
+https://github.com/7Eshaan/Plewtus/blob/main/backend/docs/CONFIGURATION.md
+`
+
 func main() {
-	cfg := config.Load()
-
+	command := "serve"
 	if len(os.Args) > 1 {
-		switch os.Args[1] {
-		case "mcp":
-			os.Exit(mcp.Run(cfg))
-		case "serve":
-			// Explicit form of the default command.
-		default:
-			slog.Error("unknown command; use `plewtus [serve|mcp]`", slog.String("command", os.Args[1]))
-			os.Exit(2)
-		}
+		command = os.Args[1]
 	}
+	switch command {
+	case "serve":
+	case "mcp":
+		os.Exit(mcp.Run(config.Load()))
+	case "version", "--version", "-v":
+		printVersion(os.Stdout)
+		return
+	case "help", "--help", "-h":
+		fmt.Print(usage)
+		return
+	default:
+		fmt.Fprintf(os.Stderr, "plewtus: unknown command %q\n\n%s", command, usage)
+		os.Exit(2)
+	}
+	serve(config.Load())
+}
 
+// printVersion writes "plewtus <version>" and, when known, the commit and
+// platform; release builds set the version from the git tag (see
+// .goreleaser.yaml).
+func printVersion(w io.Writer) {
+	line := "plewtus " + config.Version
+	if c := config.Commit(); c != "" {
+		line += " (" + c + ")"
+	}
+	fmt.Fprintf(w, "%s %s/%s %s\n", line, runtime.GOOS, runtime.GOARCH, runtime.Version())
+}
+
+func serve(cfg *config.Config) {
 	opts := &slog.HandlerOptions{Level: app.LogLevel(cfg.LogLevel)}
 	var handler slog.Handler = slog.NewTextHandler(os.Stdout, opts)
 	if cfg.Env == "production" {
