@@ -2,13 +2,13 @@
 
 A release is one pushed tag. `.github/workflows/release.yml` then:
 
-1. **build:** GoReleaser cross-compiles `plewtus` (CGO off) for macOS arm64/x64, Linux arm64/x64 and Windows x64, with `config.Version` set from the tag (`v1.2.3` -> `1.2.3`).
+1. **build:** GoReleaser cross-compiles `plewtus` (CGO off) for macOS arm64/x64, Linux arm64/x64 and Windows x64, with `config.Version` set from the tag (`v0.1.0` -> `0.1.0`).
 2. **smoke:** on Linux (x64, arm64), macOS and Windows, runs each binary and the npm packages built from it (`npm/scripts/smoke.mjs`): `plewtus version`, an MCP handshake and `tools/list` over stdio, exit codes and SIGTERM.
 3. **release:** publishes the GitHub release (archives, `checksums.txt`) and pushes the Homebrew cask to `7Eshaan/homebrew-tap`.
 4. **npm:** publishes `plewtus` and the five `plewtus-<os>-<cpu>` packages with trusted publishing (OIDC) and provenance.
-5. **images:** pushes `ghcr.io/7eshaan/plewtus` and `ghcr.io/7eshaan/plewtus-frontend` for linux/amd64 and linux/arm64, tagged `1.2.3`, `1.2`, `1` and `latest`.
+5. **images:** pushes `ghcr.io/7eshaan/plewtus` and `ghcr.io/7eshaan/plewtus-frontend` for linux/amd64 and linux/arm64, tagged with the version (`0.1.0`), the minor line (`0.1`) and `latest`; from 1.0 on, also the major (`1`).
 
-A tag with a prerelease suffix (`v1.3.0-rc.1`) is released as a GitHub prerelease, goes to npm's `next` tag, skips the Homebrew cask and does not move `latest` or the `1` image tags.
+A tag with a prerelease suffix (`v0.2.0-rc.1`) is released as a GitHub prerelease, goes to npm's `next` tag, skips the Homebrew cask and does not move `latest` or the minor and major image tags.
 
 CI (`ci.yml`) runs the same packaging and smoke test for one platform per OS on every pull request.
 
@@ -16,8 +16,8 @@ CI (`ci.yml`) runs the same packaging and smoke test for one platform per OS on 
 
 ```bash
 git switch main && git pull
-git tag -a v1.2.3 -m "v1.2.3"
-git push origin v1.2.3
+git tag -a v0.1.0 -m "v0.1.0"
+git push origin v0.1.0
 ```
 
 ## Try it locally
@@ -45,7 +45,7 @@ npm trusted publishing is configured per package, and a package must exist befor
 
 ```bash
 npm login                                          # an account with 2FA enabled
-node npm/scripts/stage.mjs --release v1.0.0        # downloads the release archives, checks checksums.txt
+node npm/scripts/stage.mjs --release v0.1.0        # downloads the release archives, checks checksums.txt
 node npm/scripts/publish.mjs                       # platform packages first, then plewtus
 ```
 

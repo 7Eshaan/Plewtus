@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v1.2.3 to release. The tag sets the version everywhere:
+# Push a tag such as v0.1.0 to release. The tag sets the version everywhere:
 # the binaries (config.Version), the npm packages and the image tags.
 on:
   push:
@@ -175,11 +175,12 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
-          # 1.2.3, 1.2 and 1; "latest" only for releases that are not prereleases.
+          # 0.1.0 and 0.1 (from 1.0 on, also the major: 1); "latest" only for
+          # releases that are not prereleases.
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
           flavor: |
             latest=auto
           labels: |
